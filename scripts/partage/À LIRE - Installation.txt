@@ -1,0 +1,38 @@
+Mme Mogette et ses amis
+=======================
+
+Des chats qui se promènent sur ton Dock : ils marchent, s'étirent, dorment,
+se mettent debout et jouent avec une ficelle.
+
+Il faut un Mac sous macOS 13 (Ventura) ou plus récent, Apple Silicon ou Intel.
+
+
+INSTALLATION
+------------
+
+1. Double-clique sur le zip pour le décompresser.
+2. Glisse « Mme Mogette et ses amis » dans le dossier Applications.
+3. Au premier lancement, macOS va bloquer l'app. C'est normal : elle n'a pas
+   été achetée sur l'App Store. Pour l'autoriser :
+
+   macOS 15 (Sequoia) ou plus récent :
+     - Double-clique sur l'app, puis clique sur « OK » dans l'avertissement.
+     - Ouvre Réglages Système > Confidentialité et sécurité.
+     - Tout en bas, clique sur « Ouvrir quand même », puis confirme.
+
+   macOS 13 ou 14 :
+     - Fais un clic droit sur l'app (ou ctrl + clic), choisis « Ouvrir »,
+       puis clique à nouveau sur « Ouvrir ».
+
+   Ce n'est à faire qu'une seule fois.
+
+
+UTILISATION
+-----------
+
+- Une petite patte apparaît dans la barre de menus, en haut de l'écran.
+  Elle permet de choisir le compagnon (Mme Mogette ou M.Maurice), sa taille,
+  de le faire jouer à la ficelle, dormir, s'étirer… et de quitter l'app.
+- « Ouvrir à l'ouverture de session » le fait revenir à chaque démarrage.
+- Clique sur le chat pour le caresser.
+- L'app n'a pas d'icône dans le Dock : pour la quitter, passe par la patte.

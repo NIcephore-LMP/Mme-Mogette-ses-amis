@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 
 APP_NAME="Mme Mogette et ses amis"
 BUNDLE_ID="app.mmemogette.desktop"
-VERSION="${VERSION:-0.1.0}"
+VERSION="${VERSION:-0.1.$(git rev-list --count HEAD 2>/dev/null || echo 0)}"
 MIN_MACOS="13.0"
 BUILD=build
 DIST=dist
@@ -71,6 +71,14 @@ PLIST
 # il faudra une signature Developer ID + notarisation (compte Apple Developer, 99 €/an).
 codesign --force --deep --sign - "$APP"
 
+# Zip à envoyer : un dossier avec l'app et la notice d'installation.
+SHARE="À envoyer"
+STAGE="$BUILD/partage/$APP_NAME"
+rm -rf "$BUILD/partage"; mkdir -p "$STAGE" "$SHARE"
+ditto "$APP" "$STAGE/$APP_NAME.app"
+cp "scripts/partage/À LIRE - Installation.txt" "$STAGE/"
 rm -f "$DIST/$APP_NAME.zip"
-ditto -c -k --keepParent "$APP" "$DIST/$APP_NAME.zip"
-echo "✓ Prêt : $APP et $DIST/$APP_NAME.zip"
+ditto -c -k --keepParent "$STAGE" "$DIST/$APP_NAME.zip"
+cp "$DIST/$APP_NAME.zip" "$SHARE/$APP_NAME.zip.tmp" && mv "$SHARE/$APP_NAME.zip.tmp" "$SHARE/$APP_NAME.zip"
+echo "$VERSION — $(date '+%d/%m/%Y %H:%M')" > "$SHARE/version.txt"
+echo "✓ Prêt : $APP et « $SHARE/$APP_NAME.zip » (version $VERSION)"
