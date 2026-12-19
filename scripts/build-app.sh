@@ -1,10 +1,10 @@
 #!/bin/bash
-# Construit « Mme Mogette.app » (Intel + Apple Silicon) et un .zip prêt à partager.
-# Usage : ./scripts/build-app.sh            → dist/Mme Mogette.app + dist/MmeMogette.zip
+# Construit « Mme Mogette et ses amis.app » (Intel + Apple Silicon) et un .zip prêt à partager.
+# Usage : ./scripts/build-app.sh            → dist/Mme Mogette et ses amis.app + dist/Mme Mogette et ses amis.zip
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP_NAME="Mme Mogette"
+APP_NAME="Mme Mogette et ses amis"
 BUNDLE_ID="app.mmemogette.desktop"
 VERSION="${VERSION:-0.1.0}"
 MIN_MACOS="13.0"
@@ -45,7 +45,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BUILD/MmeMogette" "$APP/Contents/MacOS/MmeMogette"
 [[ -d Resources/Sprites ]] && cp -R Resources/Sprites "$APP/Contents/Resources/"
-[[ -f Resources/AppIcon.icns ]] && cp Resources/AppIcon.icns "$APP/Contents/Resources/"
+cp Resources/AppIcon.icns Resources/MenuPaw.png "$APP/Contents/Resources/"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -71,6 +71,6 @@ PLIST
 # il faudra une signature Developer ID + notarisation (compte Apple Developer, 99 €/an).
 codesign --force --deep --sign - "$APP"
 
-rm -f "$DIST/MmeMogette.zip"
-ditto -c -k --keepParent "$APP" "$DIST/MmeMogette.zip"
-echo "✓ Prêt : $APP et $DIST/MmeMogette.zip"
+rm -f "$DIST/$APP_NAME.zip"
+ditto -c -k --keepParent "$APP" "$DIST/$APP_NAME.zip"
+echo "✓ Prêt : $APP et $DIST/$APP_NAME.zip"

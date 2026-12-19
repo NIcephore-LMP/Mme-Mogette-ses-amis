@@ -1,12 +1,25 @@
 import AppKit
 
+enum Companion: String, CaseIterable {
+    case mogette, maurice
+
+    var name: String { self == .maurice ? "M.Maurice" : "Mme Mogette" }
+
+    var appearance: CompanionAppearance? {
+        switch self {
+        case .mogette: return nil
+        case .maurice: return .maurice
+        }
+    }
+}
+
 enum Anim: String, CaseIterable {
     case sit, blink, walk, run, stretch, sleep, rear, back, lick, crouch
 }
 
 /// Charge les images de chaque animation.
 /// Si des PNG personnalisés existent (ex. `walk_0.png`, `walk_1.png`…) dans
-/// `Mme Mogette.app/Contents/Resources/Sprites/` ou
+/// `Mme Mogette et ses amis.app/Contents/Resources/Sprites/` ou
 /// `~/Library/Application Support/MmeMogette/Sprites/`, ils remplacent les sprites provisoires.
 final class SpriteLibrary {
     private(set) var frames: [Anim: [CGImage]] = [:]
@@ -20,11 +33,19 @@ final class SpriteLibrary {
     /// Vrai si les images viennent d'une planche importée (illustration : lissage plutôt que pixels nets).
     let isCustom: Bool
 
-    init(palette: PixelPalette = .mogette) {
+    init(companion: Companion = .mogette, palette: PixelPalette = .mogette) {
         var custom = false
         for anim in Anim.allCases {
-            if let imgs = Self.loadCustom(anim) { frames[anim] = imgs; custom = true }
-            else { frames[anim] = CatRenderer.frames(anim) }
+            let imported = Self.loadCustom(anim, companion: companion)
+            let source = imported ?? CatRenderer.frames(anim)
+            custom = custom || imported != nil
+            if let appearance = companion.appearance {
+                frames[anim] = source.enumerated().map { index, image in
+                    appearance.frame(image, anim: anim, index: index, referencePose: imported != nil)
+                }
+            } else {
+                frames[anim] = source
+            }
         }
         isCustom = custom
         if custom { SpriteFX.enrich(&frames) }
@@ -52,8 +73,11 @@ final class SpriteLibrary {
         return dirs
     }
 
-    private static func loadCustom(_ anim: Anim) -> [CGImage]? {
-        for dir in customDirectories.reversed() { // Application Support a priorité
+    private static func loadCustom(_ anim: Anim, companion: Companion) -> [CGImage]? {
+        let directories = companion.appearance != nil
+            ? [Bundle.main.resourceURL?.appendingPathComponent("Sprites")].compactMap { $0 }
+            : Array(customDirectories.reversed())
+        for dir in directories {
             var images: [CGImage] = []
             while let img = PixelArt.load(dir.appendingPathComponent("\(anim.rawValue)_\(images.count).png")) {
                 images.append(img)

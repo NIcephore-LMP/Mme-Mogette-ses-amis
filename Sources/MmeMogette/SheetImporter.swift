@@ -115,10 +115,28 @@ enum SheetImporter {
             }
         }
         for (anim, indices) in assignments {
+            // Les oreilles servent de repère fixe pendant la marche. Réserver la place
+            // nécessaire de chaque côté sur tout le cycle, y compris pour la queue.
+            let margin = Double(unit)
+            var walkScale = k
+            var walkAnchor = 0.0
+            if anim == "walk" {
+                var left = 0.0, right = 0.0, height = 1.0
+                for idx in indices where cells.indices.contains(idx) {
+                    let cell = cells[idx]
+                    let anchor = upperCentroidX(cell, percent: 18)
+                    left = max(left, anchor - Double(cell.box.x0))
+                    right = max(right, Double(cell.box.x1) - anchor)
+                    height = max(height, Double(cell.box.y1 - cell.box.y0))
+                }
+                walkScale = min(k, (Double(canvasW) - 2 * margin) / max(1, left + right),
+                                (Double(canvasH) - 2 * margin) / height)
+                walkAnchor = (Double(canvasW) + (left - right) * walkScale) / 2
+            }
             for (n, idx) in indices.enumerated() where idx < cells.count {
                 let cell = cells[idx]
                 let bw = Double(cell.box.x1 - cell.box.x0), bh = Double(cell.box.y1 - cell.box.y0)
-                let fit = min(k, Double(canvasW - 2 * unit) / max(1, bw), Double(canvasH - 2 * unit) / max(1, bh))
+                let fit = anim == "walk" ? walkScale : min(k, Double(canvasW - 2 * unit) / max(1, bw), Double(canvasH - 2 * unit) / max(1, bh))
                 let img = makeImage(cell)
                 let crop = img.cropping(to: CGRect(x: cell.box.x0, y: cell.box.y0, width: cell.box.x1 - cell.box.x0, height: cell.box.y1 - cell.box.y0))!
                 let c2 = CGContext(data: nil, width: canvasW, height: canvasH, bitsPerComponent: 8, bytesPerRow: 0,
@@ -128,7 +146,10 @@ enum SheetImporter {
                 // Centrage sur le corps (centre de masse de la moitié haute), pas sur la boîte :
                 // les pattes qui avancent ne font plus glisser le chat d'une image à l'autre.
                 let cx = upperCentroidX(cell) - Double(cell.box.x0)
-                c2.draw(crop, in: CGRect(x: Double(canvasW) / 2 - cx * fit, y: Double(unit) * 0.5, width: dw, height: dh))
+                let origin = anim == "walk"
+                    ? walkAnchor - (upperCentroidX(cell, percent: 18) - Double(cell.box.x0)) * fit
+                    : Double(canvasW) / 2 - cx * fit
+                c2.draw(crop, in: CGRect(x: origin, y: Double(unit) * 0.5, width: dw, height: dh))
                 PixelArt.writePNG(c2.makeImage()!, to: out.appendingPathComponent("\(anim)_\(n).png"))
             }
             print("  \(anim) : \(indices.count) image(s)")
@@ -136,9 +157,9 @@ enum SheetImporter {
         print("Sprites écrits dans \(out.path)")
     }
 
-    static func upperCentroidX(_ c: Cell) -> Double {
+    static func upperCentroidX(_ c: Cell, percent: Int = 55) -> Double {
         let (x0, y0, x1, y1) = c.box
-        let yEnd = y0 + (y1 - y0) * 55 / 100
+        let yEnd = y0 + (y1 - y0) * percent / 100
         var sum = 0.0, n = 0.0
         for y in y0..<max(y0 + 1, yEnd) { for x in x0..<x1 {
             let a = Double(c.pixels[(y * c.w + x) * 4 + 3]) / 255

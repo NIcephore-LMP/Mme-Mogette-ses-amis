@@ -4,7 +4,10 @@ import ServiceManagement
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let window = PlaygroundWindow()
-    private let sprites = SpriteLibrary()
+    private var companion = Companion(rawValue: UserDefaults.standard.string(forKey: "companion") ?? "") ?? .mogette
+    private lazy var mogette = SpriteLibrary()
+    private lazy var maurice = SpriteLibrary(companion: .maurice)
+    private var sprites: SpriteLibrary { companion == .maurice ? maurice : mogette }
     private var cat: CatController!
     private var statusItem: NSStatusItem!
     private var timer: Timer?
@@ -113,10 +116,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func setupStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        let icon = PixelArt.upscale(sprites.frame(.sit, 0), by: 2)
-        let img = NSImage(cgImage: icon, size: NSSize(width: 18 * CGFloat(icon.width) / CGFloat(icon.height), height: 18))
-        statusItem.button?.image = img
-        statusItem.button?.toolTip = "Mme Mogette"
+        if let url = Bundle.main.url(forResource: "MenuPaw", withExtension: "png"),
+           let paw = PixelArt.load(url) {
+            let icon = NSImage(cgImage: PixelArt.upscale(paw, by: 2), size: NSSize(width: 16, height: 16))
+            statusItem.button?.image = icon
+        } else {
+            statusItem.button?.image = NSApp.applicationIconImage
+        }
+        statusItem.button?.toolTip = "Mme Mogette et ses amis"
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
@@ -131,6 +138,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             i.tag = tag
             return i
         }
+        let companions = NSMenu()
+        for candidate in Companion.allCases {
+            let option = item(candidate.name, #selector(selectCompanion(_:)), checked: candidate == companion)
+            option.representedObject = candidate.rawValue
+            companions.addItem(option)
+        }
+        let choose = NSMenuItem(title: "Compagnon", action: nil, keyEquivalent: "")
+        choose.submenu = companions
+        menu.addItem(choose)
+        menu.addItem(.separator())
         menu.addItem(item("Jouer à la ficelle", #selector(menuPlay)))
         menu.addItem(item("Faire une sieste", #selector(menuNap)))
         menu.addItem(item("S'étirer", #selector(menuStretch)))
@@ -154,8 +171,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                           checked: SMAppService.mainApp.status == .enabled))
         menu.addItem(item(catVisible ? "Cacher le chat" : "Montrer le chat", #selector(menuToggle)))
         menu.addItem(.separator())
-        let quit = NSMenuItem(title: "Quitter Mme Mogette", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quit = NSMenuItem(title: "Quitter Mme Mogette et ses amis", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(quit)
+    }
+
+    @objc private func selectCompanion(_ sender: NSMenuItem) {
+        guard let value = sender.representedObject as? String,
+              let next = Companion(rawValue: value), next != companion else { return }
+        companion = next
+        cat.useSprites(sprites)
+        relayout(force: true)
+        UserDefaults.standard.set(value, forKey: "companion")
     }
 
     @objc private func menuPlay() { cat.play() }
@@ -175,7 +201,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if AXIsProcessTrusted() { relayout(force: true); return }
         let alert = NSAlert()
         alert.messageText = "Garder le chat sur le Dock"
-        alert.informativeText = "Pour connaître la largeur exacte du Dock, Mme Mogette a besoin de l'autorisation « Accessibilité ». Sans elle, le chat se promène sur toute la largeur de l'écran."
+        alert.informativeText = "Pour connaître la largeur exacte du Dock, l’app Mme Mogette et ses amis a besoin de l'autorisation « Accessibilité ». Sans elle, le chat se promène sur toute la largeur de l'écran."
         alert.addButton(withTitle: "Autoriser…")
         alert.addButton(withTitle: "Plus tard")
         NSApp.activate(ignoringOtherApps: true)

@@ -18,7 +18,7 @@ private struct Floater {
 @MainActor
 final class CatController {
     let root: CALayer
-    let sprites: SpriteLibrary
+    private(set) var sprites: SpriteLibrary
     private let cat = CALayer()
 
     private(set) var scale: CGFloat = 4
@@ -45,18 +45,25 @@ final class CatController {
     private var floaters: [Floater] = []
 
     // Vitesses en pixels d'art par seconde
-    private let walkSpeed: CGFloat = 30
+    private let walkSpeed: CGFloat = 21
+    private var walkDistance: CGFloat = 0
+    private let strideLength: CGFloat = 14  // 84 pixels sur la planche de marche à 6×
     private let runSpeed: CGFloat = 130
 
     init(root: CALayer, sprites: SpriteLibrary) {
         self.root = root
         self.sprites = sprites
         cat.anchorPoint = CGPoint(x: 0.5, y: 0)
+        root.addSublayer(cat)
+        useSprites(sprites)
+        enter(.sitting)
+    }
+
+    func useSprites(_ sprites: SpriteLibrary) {
+        self.sprites = sprites
         let smooth = sprites.isCustom
         cat.magnificationFilter = smooth ? .linear : .nearest
         cat.minificationFilter = smooth ? .trilinear : .nearest
-        root.addSublayer(cat)
-        enter(.sitting)
     }
 
     /// Rectangle du chat dans les coordonnées du calque racine (pour le clic).
@@ -109,6 +116,7 @@ final class CatController {
         case .sitting:
             stateDuration = .random(in: 3...8)
         case .walking:
+            walkDistance = 0
             let span = walkRange.upperBound - walkRange.lowerBound
             var t = CGFloat.random(in: walkRange)
             if abs(t - x) < min(110 * scale, span / 3) { // éviter les micro-promenades
@@ -170,7 +178,11 @@ final class CatController {
         case .sitting:
             if stateElapsed > stateDuration { decideNext() }
         case .walking:
-            let step = walkSpeed * scale * CGFloat(dt)
+            let remaining = abs(targetX - x) / scale
+            let start = min(1, 0.3 + CGFloat(stateElapsed) / 0.22)
+            let stop = min(1, max(0.3, (remaining / 3).squareRoot()))
+            let step = walkSpeed * min(start, stop) * scale * CGFloat(dt)
+            walkDistance += min(remaining, step / scale)
             if abs(targetX - x) <= step { x = targetX; enter(.sitting) }
             else { x += targetX > x ? step : -step }
         case .stretching:
@@ -266,7 +278,7 @@ final class CatController {
         switch state {
         case .sitting: return blinking > 0 ? sprites.frame(.blink, 0) : sprites.frame(.sit, Int(animClock / 0.22))
         case .petted: return sprites.frame(.blink, 0)
-        case .walking: return sprites.frame(.walk, Int(animClock / (sprites.isCustom ? 0.9 / Double(sprites.count(.walk)) : 0.11)))
+        case .walking: return sprites.frame(.walk, Int(walkDistance / strideLength * CGFloat(sprites.count(.walk))))
         case .grooming: return sprites.frame(.lick, Int(animClock / 0.16))
         case .stretching:
             let n = sprites.count(.stretch)
