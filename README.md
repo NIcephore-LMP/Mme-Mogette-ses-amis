@@ -4,6 +4,11 @@ Compagnon de bureau pour macOS : Mme Mogette, chatte écaille de tortue en pixel
 s'étire, fait la sieste en boule, court après une pelote, se met debout sur ses pattes arrière et se roule sur le dos.
 Un clic sur elle = une caresse (cœur). Tout se pilote depuis sa petite icône dans la barre des menus.
 
+## Télécharger l'app
+
+👉 **https://github.com/NIcephore-LMP/Mme-Mogette-ses-amis/releases/latest** : télécharge « Mme Mogette et ses amis.zip »,
+décompresse-le et suis « À LIRE - Installation.txt ».
+
 ## Construire et partager
 
 ```bash
