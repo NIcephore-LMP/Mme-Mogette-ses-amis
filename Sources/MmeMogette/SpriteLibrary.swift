@@ -35,7 +35,13 @@ final class SpriteLibrary {
 
     init(companion: Companion = .mogette, palette: PixelPalette = .mogette) {
         var custom = false
+        // Un compagnon qui a sa propre planche (Sprites/<nom>/) l'utilise telle quelle ;
+        // sinon il est dérivé de la planche de Mme Mogette par son apparence.
+        let own = Self.hasOwnSprites(companion)
         for anim in Anim.allCases {
+            if own, let imgs = Self.loadOwn(anim, companion: companion) {
+                frames[anim] = imgs; custom = true; continue
+            }
             let imported = Self.loadCustom(anim, companion: companion)
             let source = imported ?? CatRenderer.frames(anim)
             custom = custom || imported != nil
@@ -71,6 +77,24 @@ final class SpriteLibrary {
             dirs.append(support.appendingPathComponent("MmeMogette/Sprites"))
         }
         return dirs
+    }
+
+    static func ownDirectories(_ c: Companion) -> [URL] {
+        guard c != .mogette else { return [] }
+        return customDirectories.reversed().map { $0.appendingPathComponent(c.rawValue) }
+    }
+
+    static func hasOwnSprites(_ c: Companion) -> Bool {
+        ownDirectories(c).contains { FileManager.default.fileExists(atPath: $0.appendingPathComponent("sit_0.png").path) }
+    }
+
+    private static func loadOwn(_ anim: Anim, companion: Companion) -> [CGImage]? {
+        for dir in ownDirectories(companion) {
+            var images: [CGImage] = []
+            while let img = PixelArt.load(dir.appendingPathComponent("\(anim.rawValue)_\(images.count).png")) { images.append(img) }
+            if !images.isEmpty { return images }
+        }
+        return nil
     }
 
     private static func loadCustom(_ anim: Anim, companion: Companion) -> [CGImage]? {
