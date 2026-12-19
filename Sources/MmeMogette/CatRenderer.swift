@@ -251,21 +251,27 @@ enum CatRenderer {
 
     // MARK: Sur le dos, pattes tendues
 
+    /// Sur le dos, comme sur les genoux : pattes avant tendues loin devant (au-dessus de la tête),
+    /// pattes arrière tendues loin derrière. Elle s'étire, seul le ventre respire.
     static func onBack(_ t: Double) -> Scene {
         var s = Scene()
-        s.shadow = (26, 16)
-        let w = sin(t * 2 * .pi) * 1.2
-        s.parts += tail([V(12, 3.6), V(6.5, 2.4), V(2.5, 3.4 + w * 0.5)], r0: 2.5, r1: 2.2, peak: 2.8)
-        s.parts.append(Part(shape: .capsule(V(18.5, 10), V(15.5 - w, 20), 2.4, 1.9), mat: .coat, group: 11, bias: -1, separate: true))
-        s.parts.append(Part(shape: .capsule(V(35.5, 9.5), V(44.5 - w, 19), 2.3, 1.8), mat: .coat, group: 12, bias: -1, separate: true))
-        s.parts.append(Part(shape: .ellipse(V(24, 6.6), 14, 6, 0), mat: .coat, fluff: 0.14))
-        s.parts.append(Part(shape: .ellipse(V(25, 9.2), 10, 3.4, 0), mat: .cream, fluff: 0.3))
-        s.parts.append(Part(shape: .capsule(V(14.5, 9.5), V(9.5 + w, 19.5), 2.5, 2.0), mat: .coat, group: 13, separate: true))
-        s.parts.append(Part(shape: .ellipse(V(9 + w, 20.3), 2.1, 1.5, 0.5), mat: .coat, group: 13, fluff: 0, separate: true))
-        s.parts.append(Part(shape: .capsule(V(32.5, 10), V(39.5 + w, 22), 2.4, 1.9), mat: .coat, group: 14, separate: true))
-        s.parts.append(Part(shape: .ellipse(V(40 + w, 22.8), 2, 1.5, -0.5), mat: .cream, group: 14, fluff: 0, separate: true))
-        var (head, face) = headParts(V(45.5, 10.5), front: true, closed: true, upsideDown: true)
-        face.upsideDown = true
+        s.shadow = (27, 20)
+        let br = sin(t * 2 * .pi) * 0.3
+        s.parts += tail([V(13, 3.2), V(8, 2.2), V(3.5, 2.8)], r0: 2.4, r1: 2.1, peak: 2.7)
+        // Pattes du fond
+        s.parts.append(Part(shape: .capsule(V(15, 9.5), V(3.5, 12.5), 2.4, 1.8), mat: .coat, group: 11, bias: -1, separate: true))
+        s.parts.append(Part(shape: .ellipse(V(2.6, 12.8), 1.9, 1.5, 0.3), mat: .coat, group: 11, bias: -1, fluff: 0, separate: true))
+        s.parts.append(Part(shape: .capsule(V(34, 11.5), V(51, 17.5), 2.3, 1.8), mat: .coat, group: 12, bias: -1, separate: true))
+        s.parts.append(Part(shape: .ellipse(V(52, 17.9), 1.9, 1.5, 0.35), mat: .coat, group: 12, bias: -1, fluff: 0, separate: true))
+        // Corps et ventre crème
+        s.parts.append(Part(shape: .ellipse(V(25, 6.6), 14.5, 6 + br * 0.5, 0), mat: .coat, fluff: 0.14))
+        s.parts.append(Part(shape: .ellipse(V(25, 9.4 + br), 10.5, 3.4, 0), mat: .cream, fluff: 0.3))
+        // Pattes de devant
+        s.parts.append(Part(shape: .capsule(V(14, 8.5), V(2.5, 9), 2.5, 1.9), mat: .coat, group: 13, separate: true))
+        s.parts.append(Part(shape: .ellipse(V(1.8, 9), 1.9, 1.6, 0), mat: .coat, group: 13, fluff: 0, separate: true))
+        s.parts.append(Part(shape: .capsule(V(35, 10), V(52.5, 14), 2.4, 1.9), mat: .coat, group: 14, separate: true))
+        s.parts.append(Part(shape: .ellipse(V(53.4, 14.1), 1.9, 1.6, 0.2), mat: .cream, group: 14, fluff: 0, separate: true))
+        let (head, face) = headParts(V(44, 7.6), front: true, closed: true, upsideDown: true)
         s.parts += head
         s.face = face
         return s
@@ -387,25 +393,30 @@ enum CatRenderer {
             if c == whisker && alpha[y * W + x] > 80 { return }
             color[y * W + x] = c; alpha[y * W + x] = a
         }
+        /// Œil arrondi cerclé de noir : ambre, pupille fendue, petit reflet.
+        /// width 4 = œil proche / de face, width 3 = œil du fond en 3/4.
         func eye(_ x0: Int, width: Int) {
             if f.closed {
-                put(x0, 0.5, outline); put(x0 + 1, -0.5, outline)
-                if width == 3 { put(x0 + 2, 0.5, outline) }
+                put(x0, 0.5, outline); put(x0 + 1, -0.5, outline); put(x0 + 2, -0.5, outline)
+                if width == 4 { put(x0 + 3, 0.5, outline) }
                 return
             }
-            for k in 0..<width { put(x0 + k, 1.5, outline) }
-            if width == 3 {
-                put(x0, 0.5, amber); put(x0 + 1, 0.5, outline); put(x0 + 2, 0.5, glint)
-                put(x0, -0.5, amberDark); put(x0 + 1, -0.5, outline); put(x0 + 2, -0.5, amber)
+            if width == 4 {
+                put(x0 + 1, 1.5, outline); put(x0 + 2, 1.5, outline)
+                put(x0, 0.5, outline); put(x0 + 1, 0.5, glint); put(x0 + 2, 0.5, outline); put(x0 + 3, 0.5, outline)
+                put(x0, -0.5, outline); put(x0 + 1, -0.5, amber); put(x0 + 2, -0.5, outline); put(x0 + 3, -0.5, amberDark)
+                put(x0 + 1, -1.5, outline); put(x0 + 2, -1.5, outline); put(x0 + 3, -1.5, outline)
             } else {
+                put(x0, 1.5, outline); put(x0 + 1, 1.5, outline)
                 put(x0, 0.5, amber); put(x0 + 1, 0.5, outline)
                 put(x0, -0.5, amberDark); put(x0 + 1, -0.5, outline)
+                put(x0, -1.5, outline); put(x0 + 1, -1.5, outline)
             }
         }
         let cx = f.c.x
         if f.front {
-            eye(Int(floor(cx - 5)), width: 3)
-            eye(Int(floor(cx + 2)), width: 3)
+            eye(Int(floor(cx - 5.5)), width: 4)
+            eye(Int(floor(cx + 1.5)), width: 4)
             put(Int(floor(cx - 1)), -2.2, pink[2]); put(Int(floor(cx)), -2.2, pink[1])
             put(Int(floor(cx - 1)), -3.2, outline); put(Int(floor(cx)), -3.2, outline)
             for (k, slope) in [(0, -0.3), (1, 0.0), (2, 0.3)] {
@@ -415,8 +426,8 @@ enum CatRenderer {
                 }
             }
         } else {
-            eye(Int(floor(cx - 2.5)), width: 2)
-            eye(Int(floor(cx + 2.5)), width: 3)
+            eye(Int(floor(cx - 2.5)), width: 3)
+            eye(Int(floor(cx + 2)), width: 4)
             let nx = Int(floor(cx + f.rx - 1.6))
             put(nx, -1.6, pink[2]); put(nx + 1, -1.6, pink[1])
             put(nx, -2.6, outline)
@@ -560,7 +571,7 @@ enum CatRenderer {
 
     static func yarnImage() -> CGImage {
         let size = 11
-        let red: [UInt32] = [0x6E1A20, 0xA52F37, 0xD24F57, 0xEF8A8C]
+        let red: [UInt32] = [0x1C3466, 0x2C55A3, 0x4A7FD0, 0x8DB5EE] // pelote bleue
         var bytes = [UInt8](repeating: 0, count: size * size * 4)
         let L = normalize(-0.45, 0.62, 0.64)
         for y in 0..<size {

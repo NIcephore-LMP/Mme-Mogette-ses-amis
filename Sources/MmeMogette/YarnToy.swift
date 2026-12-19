@@ -1,7 +1,7 @@
 import AppKit
 import QuartzCore
 
-/// Une pelote rouge qui roule sur le Dock en traînant sa ficelle.
+/// Une pelote bleue qui roule sur le Dock en traînant sa ficelle.
 @MainActor
 final class YarnToy {
     private let ball = CALayer()
@@ -22,7 +22,7 @@ final class YarnToy {
         ball.magnificationFilter = .nearest
         ball.anchorPoint = CGPoint(x: 0.5, y: 0)
         string.fillColor = nil
-        string.strokeColor = NSColor(hex: 0xD94A4A).cgColor
+        string.strokeColor = NSColor(hex: 0x3A6CC2).cgColor
         string.lineJoin = .miter
         CATransaction.begin(); CATransaction.setDisableActions(true)
         root.addSublayer(string)
