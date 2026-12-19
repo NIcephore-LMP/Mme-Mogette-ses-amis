@@ -12,6 +12,46 @@ if let i = args.firstIndex(of: "--export-sprites"), i + 1 < args.count {
     exit(0)
 }
 
+// `MmeMogette --proposals <dossier>` : planche des propositions de tête.
+if let i = args.firstIndex(of: "--proposals"), i + 1 < args.count {
+    let dir = URL(fileURLWithPath: args[i + 1], isDirectory: true)
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    let options: [(String, CatRenderer.Style)] = [
+        ("A · profil, yeux ronds (actuel)", .init(turned: false, eyes: .round)),
+        ("B · profil, yeux en amande", .init(turned: false, eyes: .almond)),
+        ("C · tournée vers toi, yeux en amande", .init(turned: true, eyes: .almond)),
+        ("D · tournée vers toi, grands yeux", .init(turned: true, eyes: .big)),
+        ("E · tournée vers toi, yeux boutons", .init(turned: true, eyes: .button)),
+    ]
+    let zoom = 4
+    let cellW = CatRenderer.PW * zoom, cellH = CatRenderer.PH * zoom, label = 56
+    let width = cellW * 2 + 48, height = options.count * (cellH + label) + 24
+    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,
+                               samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                               bytesPerRow: 0, bitsPerPixel: 0)!
+    NSGraphicsContext.saveGraphicsState()
+    let g = NSGraphicsContext(bitmapImageRep: rep)!
+    NSGraphicsContext.current = g
+    g.imageInterpolation = .none
+    NSColor(hex: 0xE4E8EE).setFill(); NSRect(x: 0, y: 0, width: width, height: height).fill()
+    for (row, (name, style)) in options.enumerated() {
+        CatRenderer.style = style
+        let sit = CatRenderer.render(CatRenderer.sit(tail: 0, closed: false))
+        let walk = CatRenderer.render(CatRenderer.quadruped(CatRenderer.walk(0.125)))
+        let top = height - 12 - row * (cellH + label)
+        (name as NSString).draw(at: NSPoint(x: 16, y: top - 40),
+                                withAttributes: [.font: NSFont.boldSystemFont(ofSize: 30), .foregroundColor: NSColor(hex: 0x26313F)])
+        let y = top - label - cellH
+        g.cgContext.interpolationQuality = .none
+        g.cgContext.draw(sit, in: CGRect(x: 16, y: y, width: cellW, height: cellH))
+        g.cgContext.draw(walk, in: CGRect(x: 32 + cellW, y: y, width: cellW, height: cellH))
+    }
+    NSGraphicsContext.restoreGraphicsState()
+    try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("propositions.png"))
+    print("Propositions écrites dans \(dir.path)/propositions.png")
+    exit(0)
+}
+
 MainActor.assumeIsolated {
     let app = NSApplication.shared
     let delegate = AppDelegate()

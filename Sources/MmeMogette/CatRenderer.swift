@@ -186,7 +186,7 @@ enum CatRenderer {
         s.parts += hindLeg(q.hindNear, x: q.hip.x, bias: 0, group: 13)
         s.parts += frontLeg(q.frontNear, x: q.shoulder.x, mat: .cream, bias: 0, group: 14)
         // Tête
-        let (head, face) = headParts(q.head, front: false, closed: q.closed)
+        let (head, face) = headParts(q.head, front: style.turned, closed: q.closed)
         s.parts += head
         s.face = face
         return s
@@ -208,7 +208,7 @@ enum CatRenderer {
         s.parts.append(Part(shape: .ellipse(V(36.2, 16), 3.3, 6.5, -0.1), mat: .cream, fluff: 0.25))
         s.parts.append(Part(shape: .capsule(V(37.5, 13), V(38, 2), 2.6, 2.1), mat: .coat, group: 13, separate: true))
         s.parts.append(Part(shape: .ellipse(V(38.9, 1.4), 2.4, 1.35, 0), mat: .cream, group: 13, fluff: 0, separate: true))
-        let (head, face) = headParts(V(38.5, 29.5), front: false, closed: closed)
+        let (head, face) = headParts(V(38.5, 29.5), front: style.turned, closed: closed)
         s.parts += head
         s.face = face
         return s
@@ -392,8 +392,25 @@ enum CatRenderer {
     }
 
     // Motifs des yeux (k contour, g reflet, a ambre, A ambre foncé, P pupille, . rien)
-    static let eyeNear = [".kkkk.", "kgaPak", "kaaPak", "kAaPAk", "kAAPAk", ".kkkk."]
-    static let eyeFar = [".kk.", "kaPk", "kaPk", "kAPk", "kAPk", ".kk."]
+    /// Style de tête choisi (propositions en cours).
+    enum EyeKind: String, CaseIterable { case round, almond, big, button }
+    struct Style { var turned: Bool; var eyes: EyeKind }
+    static var style = Style(turned: false, eyes: .round)
+
+    static func eyeShape(_ kind: EyeKind, near: Bool) -> [String] {
+        switch (kind, near) {
+        case (.round, true): return [".kkkk.", "kgaPak", "kaaPak", "kAaPAk", "kAAPAk", ".kkkk."]
+        case (.round, false): return [".kk.", "kaPk", "kaPk", "kAPk", "kAPk", ".kk."]
+        case (.almond, true): return ["..kkkk.", ".kgaPak", "kaaaPAk", ".kAAPk.", "..kkk.."]
+        case (.almond, false): return [".kkk", "kaPk", "kAPk", ".kk."]
+        case (.big, true): return ["..kkkk..", ".kgaPak.", "kggaPaak", "kaaaPaak", "kAaaPaAk", "kAAAPAAk", ".kAAPAk.", "..kkkk.."]
+        case (.big, false): return [".kkk.", "kgPak", "kaPak", "kAPAk", "kAPAk", ".kkk."]
+        case (.button, true): return [".kkk.", "kgkkk", "kkkkk", "kkkkk", ".kkk."]
+        case (.button, false): return [".kk.", "kkkk", "kkkk", ".kk."]
+        }
+    }
+    static var eyeNear: [String] { eyeShape(style.eyes, near: true) }
+    static var eyeFar: [String] { eyeShape(style.eyes, near: false) }
     static let eyeClosed = ["k....k", ".kkkk."]
     static let eyeClosedFar = ["k..k", ".kk."]
 
@@ -424,9 +441,11 @@ enum CatRenderer {
                 }
             }
         }
-        func eye(_ x0: Int, near: Bool) {
-            if f.closed { stamp(near ? eyeClosed : eyeClosedFar, x0: x0, top: 0) }
-            else { stamp(near ? eyeNear : eyeFar, x0: x0, top: 3) }
+        func eye(_ x0: Int, near: Bool, mirror: Bool = false) {
+            if f.closed { stamp(near ? eyeClosed : eyeClosedFar, x0: x0, top: 0); return }
+            var rows = near ? eyeNear : eyeFar
+            if mirror { rows = rows.map { String($0.reversed()) } }
+            stamp(rows, x0: x0, top: rows.count / 2)
         }
         func whiskers(from x0: Int, dir: Int, dy0: Int, slopes: [Double], length: Int) {
             for (k, slope) in slopes.enumerated() {
@@ -437,14 +456,15 @@ enum CatRenderer {
             }
         }
         if f.front {
-            eye(cx - 9, near: true)
+            let w = eyeNear[0].count
+            eye(cx - 3 - w, near: true, mirror: true)
             eye(cx + 3, near: true)
             stamp(["qppq", ".qq."], x0: cx - 2, top: -4)
             stamp(["k..k", ".kk."], x0: cx - 2, top: -6)
             whiskers(from: cx - 9, dir: -1, dy0: -6, slopes: [-0.35, 0, 0.3], length: 6)
             whiskers(from: cx + 8, dir: 1, dy0: -6, slopes: [-0.35, 0, 0.3], length: 6)
         } else {
-            eye(cx - 6, near: false)
+            eye(cx - 2 - eyeFar[0].count, near: false)
             eye(cx + 3, near: true)
             let nx = Int((C.x + f.rx * Kd - 3.5).rounded())
             stamp(["pq", "qq"], x0: nx, top: -3)
