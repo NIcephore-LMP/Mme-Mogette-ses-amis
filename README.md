@@ -6,8 +6,14 @@ Un clic sur elle = une caresse (cœur). Tout se pilote depuis sa petite icône d
 
 ## Télécharger l'app
 
-👉 **https://github.com/NIcephore-LMP/Mme-Mogette-ses-amis/releases/latest** : télécharge « Mme Mogette et ses amis.zip »,
-décompresse-le et suis « À LIRE - Installation.txt ».
+Le plus simple : ouvre l'app **Terminal**, colle cette ligne et appuie sur Entrée (téléchargement, installation et ouverture, sans blocage de sécurité) :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/NIcephore-LMP/Mme-Mogette-ses-amis/main/install.sh | bash
+```
+
+Ou à la main : 👉 **https://github.com/NIcephore-LMP/Mme-Mogette-ses-amis/releases/latest**, télécharge le zip,
+décompresse-le et suis « À LIRE - Installation.txt » (Réglages Système → Confidentialité et sécurité → « Ouvrir quand même »).
 
 ## Construire et partager
 

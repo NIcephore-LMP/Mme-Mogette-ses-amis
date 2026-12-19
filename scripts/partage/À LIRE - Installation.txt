@@ -7,24 +7,27 @@ se mettent debout et jouent avec une ficelle.
 Il faut un Mac sous macOS 13 (Ventura) ou plus récent, Apple Silicon ou Intel.
 
 
-INSTALLATION
-------------
+SI MACOS DIT QUE L'APP NE PEUT PAS ÊTRE OUVERTE
+-----------------------------------------------
 
-1. Double-clique sur le zip pour le décompresser.
-2. Glisse « Mme Mogette et ses amis » dans le dossier Applications.
-3. Au premier lancement, macOS va bloquer l'app. C'est normal : elle n'a pas
-   été achetée sur l'App Store. Pour l'autoriser :
+C'est normal : l'app n'a pas été achetée sur l'App Store, macOS la bloque
+par prudence. Deux solutions, au choix :
 
-   macOS 15 (Sequoia) ou plus récent :
-     - Double-clique sur l'app, puis clique sur « OK » dans l'avertissement.
-     - Ouvre Réglages Système > Confidentialité et sécurité.
-     - Tout en bas, clique sur « Ouvrir quand même », puis confirme.
+  A) La plus simple : dans l'app Terminal (⌘ + Espace, tape « Terminal »),
+     colle cette ligne puis appuie sur Entrée. Elle télécharge, installe
+     et ouvre l'app, sans blocage :
 
-   macOS 13 ou 14 :
-     - Fais un clic droit sur l'app (ou ctrl + clic), choisis « Ouvrir »,
-       puis clique à nouveau sur « Ouvrir ».
+     curl -fsSL https://raw.githubusercontent.com/NIcephore-LMP/Mme-Mogette-ses-amis/main/install.sh | bash
 
-   Ce n'est à faire qu'une seule fois.
+  B) Sans Terminal :
+     1. Glisse « Mme Mogette et ses amis » dans le dossier Applications.
+     2. Double-clique dessus, puis clique sur « OK » (ou « Terminé »).
+     3. Ouvre Réglages Système > Confidentialité et sécurité.
+     4. Tout en bas, clique sur « Ouvrir quand même », confirme avec ton
+        mot de passe, puis clique sur « Ouvrir ».
+     (macOS 13 ou 14 : clic droit sur l'app > Ouvrir > Ouvrir suffit.)
+
+  C'est à faire une seule fois.
 
 
 UTILISATION
