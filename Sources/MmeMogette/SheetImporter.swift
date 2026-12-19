@@ -149,7 +149,10 @@ enum SheetImporter {
                 let origin = anim == "walk"
                     ? walkAnchor - (upperCentroidX(cell, percent: 18) - Double(cell.box.x0)) * fit
                     : Double(canvasW) / 2 - cx * fit
-                c2.draw(crop, in: CGRect(x: origin, y: Double(unit) * 0.5, width: dw, height: dh))
+                // Ne jamais couper la pose : on la décale vers l'intérieur si elle déborde de la toile.
+                let inset = Double(unit) * 0.5
+                let safeOrigin = anim == "walk" ? origin : min(max(origin, inset), Double(canvasW) - inset - dw)
+                c2.draw(crop, in: CGRect(x: safeOrigin, y: Double(unit) * 0.5, width: dw, height: dh))
                 PixelArt.writePNG(c2.makeImage()!, to: out.appendingPathComponent("\(anim)_\(n).png"))
             }
             print("  \(anim) : \(indices.count) image(s)")

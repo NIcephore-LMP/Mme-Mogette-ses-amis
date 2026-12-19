@@ -20,8 +20,8 @@ struct CompanionAppearance {
         coat: [(0, [150, 112, 86]), (60, [214, 184, 150]), (120, [236, 214, 182]), (190, [247, 233, 210]), (255, [255, 249, 236])],
         points: RGB(214, 140, 84), pointsStrength: 0.7,
         iris: [(0, [22, 48, 92]), (90, [58, 118, 196]), (170, [126, 184, 236]), (255, [214, 238, 255])],
-        outline: RGB(118, 84, 62),
-        smoothRadius: 3
+        outline: RGB(104, 72, 54),
+        smoothRadius: 0
     )
 
     static func ramp(_ stops: [(Double, RGB)], _ v: Double) -> RGB {
@@ -53,7 +53,7 @@ struct CompanionAppearance {
             case .rear: return Face(156, 65, 170, 79, otherEye: 187)
             case .lick: return Face(199, 109, 210, 117, otherEye: 219, closed: true)
             case .sleep: return Face(210, 201, 231, 215, otherEye: 250, closed: true)
-            case .stretch: return Face(294, 164, 320, 171, closed: true)
+            case .stretch: return Face(251, 164, 277, 171, closed: true)  // planche recadrée : pattes plus coupées
             case .crouch: return Face(269, 196, 293, 208)
             case .back: return Face(289, 241, 306, 230)
             case .walk:
@@ -85,7 +85,7 @@ struct CompanionAppearance {
             let inHead = 1 - SpriteFX.smooth(halfW * 0.8, halfW * 1.3, dxh)
             if !upside {
                 // Oreilles : tout ce qui dépasse au-dessus de la base est échantillonné plus haut → oreilles réduites.
-                if sy < earBase { sy = earBase - (earBase - sy) * (1 + 0.75 * inHead) }
+                if sy < earBase { sy = earBase - (earBase - sy) * (1 + 2.5 * inHead) }
                 // Face large : de face, les joues s'élargissent sous les yeux (les yeux ne bougent pas).
                 if !profile {
                     let widen = 0.32 * SpriteFX.smooth(ey + 3, ey + 16, sy) * (1 - SpriteFX.smooth(ey + 30, ey + 42, sy))
@@ -244,14 +244,81 @@ struct CompanionAppearance {
             for k in 0..<3 { out.p[i + k] = UInt8(min(255, max(0, color[k] * a)).rounded()) }
             out.p[i + 3] = UInt8(min(255, a * 255).rounded())
         }}
-        if landmarks && !upsideFace(anim) && anim != .lick { paintFace(&out, face: face, eyes: eyes) }
+        // Silhouette ronde de poil court : on floute le masque et on le re-seuille,
+        // ce qui efface les mèches et comble les creux entre elles.
+        do {
+            let R = 7
+            var integ = [Int](repeating: 0, count: (w + 1) * (h + 1))
+            for y in 0..<h { var row = 0; for x in 0..<w {
+                row += out.p[(y * w + x) * 4 + 3] > 128 ? 1 : 0
+                integ[(y + 1) * (w + 1) + x + 1] = integ[y * (w + 1) + x + 1] + row
+            }}
+            func count(_ x0: Int, _ y0: Int, _ x1: Int, _ y1: Int) -> Int {
+                integ[y1 * (w + 1) + x1] - integ[y0 * (w + 1) + x1] - integ[y1 * (w + 1) + x0] + integ[y0 * (w + 1) + x0]
+            }
+            var shaped = out
+            for y in 0..<h { for x in 0..<w {
+                let x0 = max(0, x - R), y0 = max(0, y - R), x1 = min(w, x + R + 1), y1 = min(h, y + R + 1)
+                let inside = Double(count(x0, y0, x1, y1)) / Double((x1 - x0) * (y1 - y0)) > 0.5
+                let i = (y * w + x) * 4
+                let was = out.p[i + 3] > 128
+                if inside && !was {
+                    var acc = RGB(0, 0, 0), n = 0.0
+                    for yy in y0..<y1 { for xx in x0..<x1 {
+                        let k = (yy * w + xx) * 4
+                        if out.p[k + 3] > 200 { acc += RGB(Double(out.p[k]), Double(out.p[k + 1]), Double(out.p[k + 2])); n += 1 }
+                    }}
+                    if n > 0 { let c = acc / n; for k in 0..<3 { shaped.p[i + k] = UInt8(c[k]) }; shaped.p[i + 3] = 255 }
+                } else if !inside && was {
+                    // Les oreilles (au-dessus des yeux) sont gardées : on ne les arrondit pas.
+                    let isEar = !eyes.isEmpty && anim != .back && eyes.contains { e in
+                        Double(y) < e.y - 6 && Double(y) > e.y - 40 && abs(Double(x) - e.x) < 26
+                    }
+                    if !isEar { for k in 0..<4 { shaped.p[i + k] = 0 } }
+                }
+            }}
+            out = shaped
+        }
+        // Poil court : pelage lissé (hors des yeux), puis contour net redessiné.
+        let blurR = 2
+        var plush = out
+        for y in 0..<h { for x in 0..<w {
+            let i = (y * w + x) * 4
+            guard out.p[i + 3] > 200 else { continue }
+            if eyes.contains(where: { let dx = Double(x) - $0.x, dy = Double(y) - $0.y; return dx * dx + dy * dy < 150 }) { continue }
+            var acc = RGB(0, 0, 0), n = 0.0
+            for yy in max(0, y - blurR)...min(h - 1, y + blurR) { for xx in max(0, x - blurR)...min(w - 1, x + blurR) {
+                let k = (yy * w + xx) * 4
+                guard out.p[k + 3] > 200 else { continue }
+                let a = Double(out.p[k + 3]) / 255
+                acc += RGB(Double(out.p[k]), Double(out.p[k + 1]), Double(out.p[k + 2])) / a; n += 1
+            }}
+            let a = Double(out.p[i + 3]) / 255
+            let c = acc / max(1, n)
+            for k in 0..<3 { plush.p[i + k] = UInt8(min(255, c[k] * a).rounded()) }
+        }}
+        for y in 0..<h { for x in 0..<w {
+            let i = (y * w + x) * 4
+            guard plush.p[i + 3] > 128 else { continue }
+            var border = false
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let nx = x + dx, ny = y + dy
+                if nx < 0 || ny < 0 || nx >= w || ny >= h || plush.p[(ny * w + nx) * 4 + 3] < 128 { border = true }
+            }
+            if border {
+                plush.p[i + 3] = 255
+                for k in 0..<3 { plush.p[i + k] = UInt8(outline[k]) }
+            }
+        }}
+        out = plush
+        if landmarks && !upsideFace(anim) { paintFace(&out, face: face, eyes: eyes, mouth: anim != .lick) }
         return out.image()
     }
 
     private func upsideFace(_ anim: Anim) -> Bool { anim == .back }
 
     /// Traits de M.Maurice peints par-dessus : petit nez rose haut placé, plis du nez, bouche boudeuse.
-    private func paintFace(_ b: inout SpriteFX.Bitmap, face: Face, eyes: [CGPoint]) {
+    private func paintFace(_ b: inout SpriteFX.Bitmap, face: Face, eyes: [CGPoint], mouth showMouth: Bool) {
         let w = b.w, h = b.h
         func put(_ x: Int, _ y: Int, _ c: RGB, _ k: Double = 1, force: Bool = false) {
             guard x >= 0, y >= 0, x < w, y < h else { return }
@@ -273,23 +340,53 @@ struct CompanionAppearance {
         }
         let ey = Double(face.eye.y)
         let profile = eyes.count < 2
+        func inTri(_ px: Double, _ py: Double, _ a: (Double, Double), _ b: (Double, Double), _ c: (Double, Double)) -> Bool {
+            func s(_ p1: (Double, Double), _ p2: (Double, Double)) -> Double { (px - p2.0) * (p1.1 - p2.1) - (p1.0 - p2.0) * (py - p2.1) }
+            let d1 = s(a, b), d2 = s(b, c), d3 = s(c, a)
+            return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))
+        }
+        func ear(_ base1: (Double, Double), _ base2: (Double, Double), _ tip: (Double, Double), cutBelow: Double) {
+            let cx = (base1.0 + base2.0 + tip.0) / 3, cy = (base1.1 + base2.1 + tip.1) / 3
+            func shrink(_ p: (Double, Double), _ k: Double) -> (Double, Double) { (cx + (p.0 - cx) * k, cy + (p.1 - cy) * k + 1.5) }
+            let i1 = shrink(base1, 0.55), i2 = shrink(base2, 0.55), it = shrink(tip, 0.6)
+            for y in Int(min(tip.1, base1.1, base2.1) - 2)...Int(max(tip.1, base1.1, base2.1) + 2) {
+                for x in Int(min(base2.0, base1.0, tip.0) - 2)...Int(max(base2.0, base1.0, tip.0) + 2) {
+                    let px = Double(x) + 0.5, py = Double(y) + 0.5
+                    guard inTri(px, py, base1, base2, tip) else { continue }
+                    let nearEdge = !inTri(px + 1.2, py, base1, base2, tip) || !inTri(px - 1.2, py, base1, base2, tip) || !inTri(px, py - 1.2, base1, base2, tip)
+                    if nearEdge && py < cutBelow { put(x, y, outline, 1, force: true) }
+                    else if inTri(px, py, i1, i2, it) { put(x, y, RGB(232, 168, 160), 1, force: true) }
+                    else { put(x, y, RGB(228, 172, 120), 1, force: true) }
+                }
+            }
+        }
+        func drawEars(lx: Double, rx: Double) {
+            let span = rx - lx
+            for side in [-1.0, 1.0] {
+                let ex = side < 0 ? lx : rx
+                ear((ex + side * span * 0.62, ey - span * 0.28), (ex - side * span * 0.12, ey - span * 0.62),
+                    (ex + side * span * 0.55, ey - span * 0.95), cutBelow: ey - span * 0.3)
+            }
+        }
         let cream = RGB(246, 234, 214)
         let noseC = RGB(214, 142, 128), noseD = RGB(156, 92, 84)
         let mouth = RGB(98, 62, 52), crease = RGB(190, 138, 106)
         if !profile {
             let lx = Double(eyes[0].x), rx = Double(eyes[1].x)
             let cx = (lx + rx) / 2
+            drawEars(lx: lx, rx: rx)
+            guard showMouth else { return }
             // Efface l'ancien museau de Mme Mogette.
-            for y in Int(ey + 4)...Int(ey + 24) { for x in Int(cx - 13)...Int(cx + 13) {
-                let dx = (Double(x) - cx) / 13, dy = (Double(y) - (ey + 14)) / 10
+            for y in Int(ey + 2)...Int(ey + 24) { for x in Int(cx - 13)...Int(cx + 13) {
+                let dx = (Double(x) - cx) / 12, dy = (Double(y) - (ey + 13)) / 11
                 if dx * dx + dy * dy <= 1 { put(x, y, cream, 1, force: true) }
             }}
             // Plis du nez (larmiers) : du coin intérieur de l'œil vers le nez.
             let half = (rx - lx) / 2
-            line(cx - half + 5, ey + 4, cx - 4, ey + 9, crease)
-            line(cx + half - 5, ey + 4, cx + 4, ey + 9, crease)
+            line(cx - half + 4, ey + 3, cx - 4.5, ey + 6, crease)
+            line(cx + half - 4, ey + 3, cx + 4.5, ey + 6, crease)
             // Nez : petit triangle rose, très haut (entre les yeux).
-            let ny = ey + 5
+            let ny = ey + 1.5
             let rows: [Double] = [4.5, 3.5, 2.5, 1.5, 0.5]
             for (r, hw) in rows.enumerated() {
                 for x in Int((cx - hw).rounded(.down))...Int((cx + hw).rounded(.down)) {
@@ -304,8 +401,9 @@ struct CompanionAppearance {
                 line(cx, ny + 9 + o, cx + 4, ny + 11 + o, mouth); line(cx + 4, ny + 11 + o, cx + 8, ny + 15 + o, mouth)
             }
         } else {
-            // De profil : petit nez rose au bout du museau raccourci, bouche tombante.
+            // De profil : une petite oreille derrière l'œil, nez rose au bout du museau raccourci, bouche tombante.
             let ex = Double(face.eye.x)
+            ear((ex - 2, ey - 11), (ex - 22, ey - 7), (ex - 13, ey - 26), cutBelow: ey - 9)
             let nx = ex + 3 + (Double(face.nose.x) - ex - 3) / 1.55
             for dy in 0..<3 { for dx in -1...1 { put(Int(nx) + dx - 1, Int(ey) + 5 + dy, dy == 2 ? noseD : noseC) } }
             line(nx - 1, ey + 8, nx - 2, ey + 11, mouth)
