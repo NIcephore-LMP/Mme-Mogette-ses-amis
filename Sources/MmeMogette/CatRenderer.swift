@@ -86,6 +86,7 @@ enum CatRenderer {
         var shoulder = V(35, 13.5), hip = V(15, 13)
         var frontNear = V(0, 0), frontFar = V(0, 0), hindNear = V(0, 0), hindFar = V(0, 0) // (avancée, levée)
         var frontReach = V(1.5, 0)  // décalage horizontal de base des pattes avant
+        var hindReach = V(0, 0)     // décalage horizontal de base des pattes arrière
         var head = V(41, 25)
         var tail: [V] = []
         var closed = false
@@ -122,18 +123,25 @@ enum CatRenderer {
         return q
     }
 
+    /// Étirement : le corps s'allonge et s'abaisse, pattes avant tendues vers l'avant,
+    /// pattes arrière tendues vers l'arrière.
     static func bow(_ b: Double) -> Quad {
         func mix(_ a: Double, _ c: Double) -> Double { a + (c - a) * b }
         func mixV(_ a: V, _ c: V) -> V { V(mix(a.x, c.x), mix(a.y, c.y)) }
         var q = Quad()
-        q.body = mixV(V(25, 14.5), V(23, 13))
-        q.bodyRot = mix(0.03, -0.36)
-        q.shoulder = mixV(V(35, 13.5), V(34, 7.5))
-        q.hip = mixV(V(15, 13), V(13.5, 17.5))
-        q.frontReach = mixV(V(1.5, 0), V(11, 0))
-        q.head = mixV(V(41, 25), V(42, 11.5))
-        q.tail = [mixV(V(12.5, 18), V(10, 21)), mixV(V(9, 21), V(8, 26)),
-                  mixV(V(6.6, 25.5), V(7.5, 31)), mixV(V(6.2, 30.3), V(9.5, 35)), mixV(V(8.3, 33.2), V(12.5, 36.5))]
+        q.body = mixV(V(25, 14.5), V(26, 11.5))
+        q.bodyRx = mix(13, 15.5)
+        q.bodyRy = mix(7.5, 6.3)
+        q.bodyRot = mix(0.03, 0)
+        q.shoulder = mixV(V(35, 13.5), V(37.5, 10.5))
+        q.hip = mixV(V(15, 13), V(14, 10.5))
+        q.frontReach = mixV(V(1.5, 0), V(10, 0))
+        q.hindReach = mixV(V(0, 0), V(-9, 0))
+        q.frontNear = V(0.8 * b, 0); q.frontFar = V(-0.8 * b, 0)
+        q.hindNear = V(-0.8 * b, 0); q.hindFar = V(0.8 * b, 0)
+        q.head = mixV(V(41, 25), V(45, 20))
+        q.tail = [mixV(V(12.5, 18), V(11, 14)), mixV(V(9, 21), V(7, 16)),
+                  mixV(V(6.6, 25.5), V(3.5, 19)), mixV(V(6.2, 30.3), V(1.8, 23.5)), mixV(V(8.3, 33.2), V(2.5, 27))]
         q.closed = b > 0.9
         return q
     }
@@ -153,8 +161,8 @@ enum CatRenderer {
         }
         func hindLeg(_ off: V, x: Double, bias: Int, group: Int) -> [Part] {
             let thigh = V(x + 0.5, q.hip.y - 1.5)
-            let knee = V(x - 1.3 + off.x * 0.3, q.hip.y - 5.5 + off.y * 0.4)
-            let foot = V(x - 1.6 + off.x, ground + off.y)
+            let knee = V(x - 1.3 + off.x * 0.3 + q.hindReach.x * 0.45, q.hip.y - 5.5 + off.y * 0.4)
+            let foot = V(x - 1.6 + off.x + q.hindReach.x, ground + off.y)
             return [Part(shape: .ellipse(thigh, 5.2, 6.2, 0.15), mat: .coat, group: group, bias: bias, fluff: 0.18, separate: true),
                     Part(shape: .capsule(knee, foot, 2.3, 1.9), mat: .coat, group: group, bias: bias, fluff: 0.08, separate: true),
                     Part(shape: .ellipse(foot + V(0.8, -0.5), 2.3, 1.3, 0), mat: .coat, group: group, bias: bias, fluff: 0, separate: true)]
@@ -229,11 +237,12 @@ enum CatRenderer {
         s.parts.append(Part(shape: .ellipse(V(26, 18.5), 6.8, 10, 0), mat: .coat, fluff: 0.14))
         s.parts.append(Part(shape: .ellipse(V(26.5, 18.5), 3.4, 7.5, 0), mat: .cream, fluff: 0.3))
         s.parts.append(Part(shape: .ellipse(V(26, 26.5), 7.2, 4.4, 0), mat: .coat, fluff: 0.25))
-        // Pattes avant levées, qui pédalent
-        s.parts.append(Part(shape: .capsule(V(21.5, 24.5), V(17.5, 27.5 + p), 2.2, 1.9), mat: .coat, group: 13, separate: true))
-        s.parts.append(Part(shape: .ellipse(V(16.8, 28.2 + p), 2, 1.6, 0.4), mat: .coat, group: 13, fluff: 0, separate: true))
-        s.parts.append(Part(shape: .capsule(V(30.5, 24.5), V(34.5, 27.5 - p), 2.2, 1.9), mat: .coat, group: 14, separate: true))
-        s.parts.append(Part(shape: .ellipse(V(35.2, 28.2 - p), 2, 1.6, -0.4), mat: .cream, group: 14, fluff: 0, separate: true))
+        // Pattes avant le long du corps, qui se balancent à peine
+        let sway = p * 0.25
+        s.parts.append(Part(shape: .capsule(V(21.8, 24.5), V(21.4 + sway, 14.5), 2.2, 1.9), mat: .coat, group: 13, separate: true))
+        s.parts.append(Part(shape: .ellipse(V(21.6 + sway, 13.3), 1.9, 1.7, 0), mat: .coat, group: 13, fluff: 0, separate: true))
+        s.parts.append(Part(shape: .capsule(V(30.2, 24.5), V(30.6 - sway, 14.5), 2.2, 1.9), mat: .coat, group: 14, separate: true))
+        s.parts.append(Part(shape: .ellipse(V(30.4 - sway, 13.3), 1.9, 1.7, 0), mat: .cream, group: 14, fluff: 0, separate: true))
         let (head, face) = headParts(V(26, 34), front: true, closed: false)
         s.parts += head
         s.face = face
