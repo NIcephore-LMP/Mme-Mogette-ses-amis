@@ -60,6 +60,7 @@ enum CatRenderer {
         var front: Bool
         var closed = false
         var upsideDown = false
+        var turn: Double = 0
     }
 
     struct Scene {
@@ -186,7 +187,7 @@ enum CatRenderer {
         s.parts += hindLeg(q.hindNear, x: q.hip.x, bias: 0, group: 13)
         s.parts += frontLeg(q.frontNear, x: q.shoulder.x, mat: .cream, bias: 0, group: 14)
         // Tête
-        let (head, face) = headParts(q.head, front: style.turned, closed: q.closed)
+        let (head, face) = headParts(q.head, front: style.view != .profile, turn: style.view == .threeQuarter ? 1 : 0, closed: q.closed)
         s.parts += head
         s.face = face
         return s
@@ -208,7 +209,7 @@ enum CatRenderer {
         s.parts.append(Part(shape: .ellipse(V(36.2, 16), 3.3, 6.5, -0.1), mat: .cream, fluff: 0.25))
         s.parts.append(Part(shape: .capsule(V(37.5, 13), V(38, 2), 2.6, 2.1), mat: .coat, group: 13, separate: true))
         s.parts.append(Part(shape: .ellipse(V(38.9, 1.4), 2.4, 1.35, 0), mat: .cream, group: 13, fluff: 0, separate: true))
-        let (head, face) = headParts(V(38.5, 29.5), front: style.turned, closed: closed)
+        let (head, face) = headParts(V(38.5, 29.5), front: style.view != .profile, turn: style.view == .threeQuarter ? 1 : 0, closed: closed)
         s.parts += head
         s.face = face
         return s
@@ -295,28 +296,37 @@ enum CatRenderer {
         return parts
     }
 
-    static func headParts(_ c: V, front: Bool, closed: Bool, upsideDown: Bool = false) -> ([Part], Face) {
+    /// Tête d'après les photos : crâne arrondi, grandes oreilles pointues bien écartées,
+    /// joues à peine plus larges que le front, menton étroit, poil court autour du visage.
+    /// turn : 0 = de face, 1 = trois-quarts (le visage glisse vers le museau).
+    static func headParts(_ c: V, front: Bool, turn: Double = 0, closed: Bool, upsideDown: Bool = false) -> ([Part], Face) {
         let fy: Double = upsideDown ? -1 : 1
         func p(_ dx: Double, _ dy: Double) -> V { V(c.x + dx, c.y + dy * fy) }
         var parts: [Part] = []
         let g = 1
         if front {
-            parts.append(Part(shape: .poly([p(-7, 2.5), p(-6.2, 10.5), p(-2, 5.8)]), mat: .face, group: g, separate: true))
-            parts.append(Part(shape: .poly([p(2, 5.8), p(6.2, 10.5), p(7, 2.5)]), mat: .face, group: g, separate: true))
-            parts.append(Part(shape: .poly([p(-5.8, 4.5), p(-5.6, 8.6), p(-3.2, 5.8)]), mat: .pink, group: g, bias: -1, fluff: 0))
-            parts.append(Part(shape: .poly([p(3.2, 5.8), p(5.6, 8.6), p(5.8, 4.5)]), mat: .pink, group: g, bias: -1, fluff: 0))
-            parts.append(Part(shape: .ellipse(c, 7.6, 6.6, 0), mat: .face, group: g, fluff: 0.1, separate: true))
-            parts.append(Part(shape: .ellipse(p(0, -3.2), 8.4, 3.8, 0), mat: .face, group: g, fluff: 0.32, separate: true))
-            parts.append(Part(shape: .ellipse(p(0.4, -3.1), 2.6, 1.8, 0), mat: .cream, group: g, fluff: 0))
+            let t = turn * 1.3   // décalage du bas du visage en trois-quarts
+            let farEar = 1 - turn * 0.25
+            parts.append(Part(shape: .poly([p(-6.6 + turn * 0.8, 1.8), p((-6.8 + turn * 1.2) * farEar, 9.9 * farEar + 0.6 * turn), p(-1.4 + turn * 0.6, 5.6)]), mat: .face, group: g, fluff: 0.05, separate: true))
+            parts.append(Part(shape: .poly([p(1.6 + t * 0.5, 5.6), p(6.6 + t * 0.4, 10.1), p(6.8 + t * 0.3, 1.8)]), mat: .face, group: g, fluff: 0.05, separate: true))
+            parts.append(Part(shape: .poly([p(-5.4 + turn * 0.8, 3.6), p((-5.8 + turn * 1.1) * farEar, 8.4 * farEar), p(-2.6 + turn * 0.6, 5.6)]), mat: .pink, group: g, bias: -1, fluff: 0))
+            parts.append(Part(shape: .poly([p(2.8 + t * 0.5, 5.6), p(5.6 + t * 0.4, 8.5), p(5.7 + t * 0.3, 3.6)]), mat: .pink, group: g, bias: -1, fluff: 0))
+            parts.append(Part(shape: .ellipse(p(t * 0.3, 0.4), 6.8, 5.8, 0), mat: .face, group: g, fluff: 0.05, separate: true))
+            parts.append(Part(shape: .ellipse(p(t * 0.6, -2.6), 6.9, 3.2, 0), mat: .face, group: g, fluff: 0.1, separate: true))
+            parts.append(Part(shape: .ellipse(p(t, -4.6), 3.4, 2.0, 0), mat: .face, group: g, fluff: 0.03, separate: true))
+            parts.append(Part(shape: .ellipse(p(t, -4.3), 1.7, 1.0, 0), mat: .cream, group: g, fluff: 0))
         } else {
-            parts.append(Part(shape: .poly([p(-4.8, 3), p(-3.6, 10), p(-0.5, 5.2)]), mat: .face, group: g, bias: -1, separate: true))
-            parts.append(Part(shape: .poly([p(0.5, 5.2), p(4.6, 10.4), p(5.8, 3.4)]), mat: .face, group: g, separate: true))
-            parts.append(Part(shape: .poly([p(1.9, 5.4), p(4.4, 8.9), p(4.8, 4.6)]), mat: .pink, group: g, bias: -1, fluff: 0))
-            parts.append(Part(shape: .ellipse(c, 7.2, 6.4, 0), mat: .face, group: g, fluff: 0.1, separate: true))
-            parts.append(Part(shape: .ellipse(p(-1, -3.4), 7.2, 3.6, 0), mat: .face, group: g, fluff: 0.32, separate: true))
-            parts.append(Part(shape: .ellipse(p(4.6, -2.9), 2.0, 1.5, 0), mat: .cream, group: g, fluff: 0))
+            parts.append(Part(shape: .poly([p(-4.6, 2.6), p(-3.8, 9.6), p(-0.4, 5)]), mat: .face, group: g, bias: -1, fluff: 0.05, separate: true))
+            parts.append(Part(shape: .poly([p(0.4, 5), p(4.2, 9.9), p(5.2, 3)]), mat: .face, group: g, fluff: 0.05, separate: true))
+            parts.append(Part(shape: .poly([p(1.6, 5.1), p(4, 8.3), p(4.3, 4.2)]), mat: .pink, group: g, bias: -1, fluff: 0))
+            parts.append(Part(shape: .ellipse(c, 6.4, 5.8, 0), mat: .face, group: g, fluff: 0.05, separate: true))
+            parts.append(Part(shape: .ellipse(p(-0.6, -2.6), 5.8, 3.0, 0), mat: .face, group: g, fluff: 0.1, separate: true))
+            parts.append(Part(shape: .ellipse(p(4.6, -2.3), 2.5, 1.9, 0), mat: .face, group: g, fluff: 0.03, separate: true))
+            parts.append(Part(shape: .ellipse(p(4.4, -3.6), 1.8, 1.0, 0), mat: .cream, group: g, fluff: 0))
         }
-        return (parts, Face(c: c, rx: front ? 7.6 : 7.2, ry: front ? 6.6 : 6.4, front: front, closed: closed, upsideDown: upsideDown))
+        var face = Face(c: c, rx: front ? 6.8 : 6.4, ry: front ? 5.8 : 5.8, front: front, closed: closed, upsideDown: upsideDown)
+        face.turn = turn
+        return (parts, face)
     }
 
     // MARK: - Rendu
@@ -327,7 +337,7 @@ enum CatRenderer {
         var light = [Double](repeating: 0, count: n)
         let L = normalize(-0.45, 0.62, 0.64)
         var faceSplit = -100.0
-        if let f = scene.face { faceSplit = f.front ? f.c.x - 0.5 : f.c.x + 1.2 }
+        if let f = scene.face { faceSplit = f.front ? f.c.x - 0.3 + f.turn * 1.3 : f.c.x + 1.2 }
 
         for (i, part) in scene.parts.enumerated() {
             let (x0, y0, x1, y1) = bounds(part.shape)
@@ -354,7 +364,7 @@ enum CatRenderer {
                 let part = scene.parts[o]
                 let ramp = rampFor(part.mat, x, y, faceSplit)
                 var tone = Int(floor(light[i] * 3.4 - 0.3 + bayer(x, y))) + part.bias
-                if part.mat == .coat || part.mat == .tail || part.mat == .face {
+                if part.mat == .coat || part.mat == .tail {
                     let s = hash(x, y / 3 + (x % 3), 11)
                     if s < 0.07 { tone -= 1 } else if s > 0.95 { tone += 1 }
                 }
@@ -394,8 +404,9 @@ enum CatRenderer {
     // Motifs des yeux (k contour, g reflet, a ambre, A ambre foncé, P pupille, . rien)
     /// Style de tête choisi (propositions en cours).
     enum EyeKind: String, CaseIterable { case round, almond, big, button }
-    struct Style { var turned: Bool; var eyes: EyeKind }
-    static var style = Style(turned: false, eyes: .round)
+    enum View { case profile, threeQuarter, front }
+    struct Style { var view: View; var eyes: EyeKind }
+    static var style = Style(view: .profile, eyes: .round)
 
     static func eyeShape(_ kind: EyeKind, near: Bool) -> [String] {
         switch (kind, near) {
@@ -456,13 +467,19 @@ enum CatRenderer {
             }
         }
         if f.front {
-            let w = eyeNear[0].count
-            eye(cx - 3 - w, near: true, mirror: true)
-            eye(cx + 3, near: true)
-            stamp(["qppq", ".qq."], x0: cx - 2, top: -4)
-            stamp(["k..k", ".kk."], x0: cx - 2, top: -6)
-            whiskers(from: cx - 9, dir: -1, dy0: -6, slopes: [-0.35, 0, 0.3], length: 6)
-            whiskers(from: cx + 8, dir: 1, dy0: -6, slopes: [-0.35, 0, 0.3], length: 6)
+            // En trois-quarts, les traits glissent vers le museau et l'œil du fond rétrécit.
+            let ox = Int((f.turn * 1.5 * Kd).rounded())
+            let mx = Int((f.turn * 1.3 * Kd).rounded())
+            if f.turn > 0.5 {
+                eye(cx + ox - 2 - eyeFar[0].count, near: false, mirror: true)
+            } else {
+                eye(cx - 3 - eyeNear[0].count, near: true, mirror: true)
+            }
+            eye(cx + ox + 3, near: true)
+            stamp(["qppq", ".qq."], x0: cx + mx - 2, top: -5)
+            stamp(["k..k", ".kk."], x0: cx + mx - 2, top: -7)
+            whiskers(from: cx + mx - 6, dir: -1, dy0: -8, slopes: [-0.3, 0.1], length: 6)
+            whiskers(from: cx + mx + 5, dir: 1, dy0: -8, slopes: [-0.3, 0.1], length: 6)
         } else {
             eye(cx - 2 - eyeFar[0].count, near: false)
             eye(cx + 3, near: true)
@@ -537,7 +554,7 @@ enum CatRenderer {
             let fx = (Double(x) + 0.5) / Kd
             let ax = Double(x) / Kd, ay = Double(y) / Kd
             // Frontière irrégulière entre le côté noir et le côté roux, liste noire au milieu
-            let jitter = (vnoise(0, ay * 0.6, 13) - 0.5) * 1.6
+            let jitter = (vnoise(0, ay * 0.8, 13) - 0.5) * 2.4
             if abs(fx - split - jitter) < 0.9 { return black }
             if fx < split + jitter { return fbm(ax, ay + 50) > 0.66 ? (fbm(ax + 3, ay) > 0.55 ? orange : brown) : black }
             return fbm(ax, ay + 50) > 0.72 ? brown : (fbm(ax + 9, ay) > 0.5 ? orange : ginger)
