@@ -51,8 +51,9 @@ final class CatController {
         self.root = root
         self.sprites = sprites
         cat.anchorPoint = CGPoint(x: 0.5, y: 0)
-        cat.magnificationFilter = .nearest
-        cat.minificationFilter = .nearest
+        let smooth = sprites.isCustom
+        cat.magnificationFilter = smooth ? .linear : .nearest
+        cat.minificationFilter = smooth ? .trilinear : .nearest
         root.addSublayer(cat)
         enter(.sitting)
     }
@@ -62,7 +63,7 @@ final class CatController {
 
     func configure(scale: CGFloat, minX: CGFloat, maxX: CGFloat) {
         self.scale = scale
-        let half = CGFloat(sprites.frame(.sit, 0).width) / CGFloat(CatRenderer.K) * scale / 2
+        let half = CGFloat(sprites.frame(.sit, 0).width) / CGFloat(sprites.unitPixels) * scale / 2
         let lo = minX + half, hi = max(lo, maxX - half)
         walkRange = lo...hi
         x = min(max(x, lo), hi)
@@ -274,7 +275,7 @@ final class CatController {
         let img = currentFrame()
         CATransaction.begin(); CATransaction.setDisableActions(true)
         cat.contents = img
-        let k = CGFloat(CatRenderer.K)
+        let k = CGFloat(sprites.unitPixels)
         cat.bounds = CGRect(x: 0, y: 0, width: CGFloat(img.width) / k * scale, height: CGFloat(img.height) / k * scale)
         cat.position = CGPoint(x: x.rounded(), y: hop.rounded())
         cat.transform = CATransform3DMakeScale(facingRight ? 1 : -1, 1, 1)

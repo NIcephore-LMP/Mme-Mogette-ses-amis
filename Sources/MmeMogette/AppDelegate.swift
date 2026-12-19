@@ -96,7 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Échelle = points par unité d'art.
         let backing = NSScreen.screens.first { $0.frame == g.screenFrame }?.backingScaleFactor ?? 2
         // Un pixel du dessin = un nombre entier de pixels physiques, pour rester net.
-        let step = CGFloat(CatRenderer.K) / backing
+        let step = sprites.isCustom ? 0.25 / backing : CGFloat(CatRenderer.K) / backing
         var scale = ((target / CGFloat(sprites.artHeight)) / step).rounded() * step
         // Garde-fou pour les très petits / très grands écrans.
         let maxByWidth = (g.screenFrame.width / 8 / CGFloat(CatRenderer.W) / step).rounded(.down) * step

@@ -59,6 +59,22 @@ if let i = args.firstIndex(of: "--proposals"), i + 1 < args.count {
     exit(0)
 }
 
+// `MmeMogette --import-sheet planche.png [dossier] [--grid 4x4] [--map ...]`
+if let i = args.firstIndex(of: "--import-sheet"), i + 1 < args.count {
+    let sheet = URL(fileURLWithPath: args[i + 1])
+    var out = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("MmeMogette/Sprites")
+    if i + 2 < args.count, !args[i + 2].hasPrefix("--") { out = URL(fileURLWithPath: args[i + 2], isDirectory: true) }
+    var cols = 4, rows = 4, map = SheetImporter.defaultMap
+    if let g = args.firstIndex(of: "--grid"), g + 1 < args.count {
+        let p = args[g + 1].split(separator: "x").compactMap { Int($0) }
+        if p.count == 2 { cols = p[0]; rows = p[1] }
+    }
+    if let m = args.firstIndex(of: "--map"), m + 1 < args.count { map = args[m + 1] }
+    do { try SheetImporter.run(sheet: sheet, out: out, cols: cols, rows: rows, map: map) }
+    catch { print("Erreur : \(error.localizedDescription)"); exit(1) }
+    exit(0)
+}
+
 MainActor.assumeIsolated {
     let app = NSApplication.shared
     let delegate = AppDelegate()

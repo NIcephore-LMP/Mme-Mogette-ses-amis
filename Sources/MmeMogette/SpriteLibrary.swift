@@ -15,11 +15,20 @@ final class SpriteLibrary {
     let zee: CGImage
     /// Hauteur de référence (en pixels d'art) utilisée pour calculer l'échelle à l'écran.
     let artHeight: Int
+    /// Pixels d'image par unité d'art (2 pour le dessin intégré, plus pour une planche importée).
+    let unitPixels: Int
+    /// Vrai si les images viennent d'une planche importée (illustration : lissage plutôt que pixels nets).
+    let isCustom: Bool
 
     init(palette: PixelPalette = .mogette) {
+        var custom = false
         for anim in Anim.allCases {
-            frames[anim] = Self.loadCustom(anim) ?? CatRenderer.frames(anim)
+            if let imgs = Self.loadCustom(anim) { frames[anim] = imgs; custom = true }
+            else { frames[anim] = CatRenderer.frames(anim) }
         }
+        isCustom = custom
+        // Toutes les images partagent la même toile : sa largeur donne la résolution.
+        unitPixels = max(1, (frames[.sit]?.first?.width ?? CatRenderer.PW) / CatRenderer.W)
         yarn = CatRenderer.yarnImage()
         heart = PixelArt.image(CatArt.heart, palette: palette)
         zee = PixelArt.image(CatArt.zee, palette: palette)
