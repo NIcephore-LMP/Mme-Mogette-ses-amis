@@ -33,6 +33,8 @@ UTILISATION
 - Une petite patte apparaît dans la barre de menus, en haut de l'écran.
   Elle permet de choisir le compagnon (Mme Mogette ou M.Maurice), sa taille,
   de le faire jouer à la ficelle, dormir, s'étirer… et de quitter l'app.
+- « Bloquer dans une position » le garde assis, endormi, debout, sur le dos…
+  jusqu'à ce que tu choisisses « Libre » ou une autre action.
 - « Ouvrir à l'ouverture de session » le fait revenir à chaque démarrage.
 - Clique sur le chat pour le caresser.
 - L'app n'a pas d'icône dans le Dock : pour la quitter, passe par la patte.

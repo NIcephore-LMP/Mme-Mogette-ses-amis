@@ -40,6 +40,9 @@ final class CatController {
     private var zCountdown: TimeInterval = 0
     private var awakeFor: TimeInterval = 0
 
+    /// Pose bloquée depuis le menu : le chat y reste jusqu'à ce qu'on le libère.
+    private(set) var lockedPose: CatState?
+
     private var yarn: YarnToy?
     private var crouch: TimeInterval = 0 // temps restant accroupie avant de bondir
     private var floaters: [Floater] = []
@@ -82,6 +85,11 @@ final class CatController {
 
     // MARK: - Commandes (menu, clic)
 
+    func lock(_ pose: CatState?) {
+        lockedPose = pose
+        if let pose { enter(pose) } else { enter(.sitting) }
+    }
+
     func play() { enter(.chasing) }
     func nap() { enter(.sleeping) }
     func stretchNow() { afterStretch = .sitting; enter(.stretching) }
@@ -92,6 +100,7 @@ final class CatController {
 
     func pet() {
         spawnFloater(sprites.heart, rising: true)
+        if lockedPose != nil { return } // bloqué : il accepte la caresse sans bouger
         switch state {
         case .sleeping:
             afterStretch = .sitting
@@ -150,6 +159,7 @@ final class CatController {
         case .lounging:
             stateDuration = .random(in: 6...14)
         }
+        if lockedPose == new { stateDuration = .infinity }
     }
 
     private func decideNext() {
@@ -282,6 +292,7 @@ final class CatController {
         case .grooming: return sprites.frame(.lick, Int(animClock / 0.16))
         case .stretching:
             let n = sprites.count(.stretch)
+            if lockedPose == .stretching { return sprites.frame(.stretch, n / 2) }
             return sprites.frame(.stretch, min(n - 1, Int(stateElapsed / stateDuration * Double(n))))
         case .sleeping: return sprites.frame(.sleep, Int(animClock / 0.45))
         case .rearing: return sprites.frame(.rear, Int(animClock / (sprites.isCustom ? 0.16 : 0.35)))

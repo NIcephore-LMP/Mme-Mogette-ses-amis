@@ -25,6 +25,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         cat = CatController(root: window.playground.layer!, sprites: sprites)
         window.playground.onClick = { [weak self] in self?.cat.pet() }
+        if let key = UserDefaults.standard.string(forKey: "lockedPose"), !key.isEmpty,
+           let pose = Self.poses.first(where: { $0.key == key }) { cat.lock(pose.state) }
         setupStatusItem()
         relayout(force: true)
         window.orderFrontRegardless()
@@ -155,6 +157,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Se mettre debout", #selector(menuRear)))
         menu.addItem(item("Se rouler sur le dos", #selector(menuBack)))
         menu.addItem(item("Faire sa toilette", #selector(menuLick)))
+
+        let lockMenu = NSMenu()
+        for (idx, pose) in Self.poses.enumerated() {
+            lockMenu.addItem(item(pose.name, #selector(menuLock(_:)), checked: cat.lockedPose == pose.state, tag: idx))
+        }
+        let lockItem = NSMenuItem(title: "Bloquer dans une position", action: nil, keyEquivalent: "")
+        lockItem.submenu = lockMenu
+        lockItem.state = cat.lockedPose != nil ? .on : .off
+        menu.addItem(lockItem)
         menu.addItem(.separator())
 
         let sizeMenu = NSMenu()
@@ -184,13 +195,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         UserDefaults.standard.set(value, forKey: "companion")
     }
 
-    @objc private func menuPlay() { cat.play() }
-    @objc private func menuNap() { cat.nap() }
-    @objc private func menuStretch() { cat.stretchNow() }
-    @objc private func menuWalk() { cat.stroll() }
-    @objc private func menuRear() { cat.rearUp() }
-    @objc private func menuBack() { cat.rollOver() }
-    @objc private func menuLick() { cat.groom() }
+    static let poses: [(name: String, key: String, state: CatState?)] = [
+        ("Libre (ne pas bloquer)", "", nil),
+        ("Assis", "sitting", .sitting),
+        ("Endormi", "sleeping", .sleeping),
+        ("Debout", "rearing", .rearing),
+        ("Sur le dos", "lounging", .lounging),
+        ("En train de faire sa toilette", "grooming", .grooming),
+        ("Étiré", "stretching", .stretching),
+    ]
+
+    @objc private func menuLock(_ sender: NSMenuItem) {
+        let pose = Self.poses[sender.tag]
+        cat.lock(pose.state)
+        UserDefaults.standard.set(pose.key, forKey: "lockedPose")
+    }
+
+    /// Une action du menu libère le chat s'il était bloqué.
+    private func unlocked(_ action: () -> Void) {
+        if cat.lockedPose != nil { cat.lock(nil); UserDefaults.standard.set("", forKey: "lockedPose") }
+        action()
+    }
+
+    @objc private func menuPlay() { unlocked { cat.play() } }
+    @objc private func menuNap() { unlocked { cat.nap() } }
+    @objc private func menuStretch() { unlocked { cat.stretchNow() } }
+    @objc private func menuWalk() { unlocked { cat.stroll() } }
+    @objc private func menuRear() { unlocked { cat.rearUp() } }
+    @objc private func menuBack() { unlocked { cat.rollOver() } }
+    @objc private func menuLick() { unlocked { cat.groom() } }
 
     @objc private func menuSize(_ sender: NSMenuItem) {
         sizeFactor = [0.75, 1.0, 1.4][sender.tag]
