@@ -70,7 +70,9 @@ if let i = args.firstIndex(of: "--import-sheet"), i + 1 < args.count {
         if p.count == 2 { cols = p[0]; rows = p[1] }
     }
     if let m = args.firstIndex(of: "--map"), m + 1 < args.count { map = args[m + 1] }
-    do { try SheetImporter.run(sheet: sheet, out: out, cols: cols, rows: rows, map: map) }
+    var match: String? = nil
+    if let m = args.firstIndex(of: "--match"), m + 1 < args.count { match = args[m + 1] }
+    do { try SheetImporter.run(sheet: sheet, out: out, cols: cols, rows: rows, map: map, matchHeightOf: match) }
     catch { print("Erreur : \(error.localizedDescription)"); exit(1) }
     exit(0)
 }

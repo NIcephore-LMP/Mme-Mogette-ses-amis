@@ -10,7 +10,7 @@ enum SheetImporter {
 
     struct Cell { var pixels: [UInt8]; var w: Int; var h: Int; var box: (x0: Int, y0: Int, x1: Int, y1: Int) }
 
-    static func run(sheet: URL, out: URL, cols: Int, rows: Int, map: String) throws {
+    static func run(sheet: URL, out: URL, cols: Int, rows: Int, map: String, matchHeightOf: String? = nil) throws {
         guard let img = PixelArt.load(sheet) else { throw NSError(domain: "import", code: 1, userInfo: [NSLocalizedDescriptionKey: "Image illisible : \(sheet.path)"]) }
         let W = img.width, H = img.height
         var rgba = [UInt8](repeating: 0, count: W * H * 4)
@@ -28,19 +28,66 @@ enum SheetImporter {
         let mode = hist.max { $0.value < $1.value }!.key
         let bg = (((mode >> 10) & 31) << 3 + 4, ((mode >> 5) & 31) << 3 + 4, (mode & 31) << 3 + 4)
 
-        // Découpe des cases
-        var cells: [Cell] = []
-        let cw = W / cols, ch = H / rows
-        for r in 0..<rows {
-            for c in 0..<cols {
-                var p = [UInt8](repeating: 0, count: cw * ch * 4)
-                for y in 0..<ch { for x in 0..<cw {
-                    let s = ((r * ch + y) * W + c * cw + x) * 4, d = (y * cw + x) * 4
-                    p[d] = rgba[s]; p[d+1] = rgba[s+1]; p[d+2] = rgba[s+2]; p[d+3] = rgba[s+3]
+        // Détourage de toute la planche, puis découpe par « taches » : chaque pose est
+        // un groupe de pixels connectés, rangé dans la case où tombe son centre.
+        // (Une pose qui déborde sur la case voisine reste entière et ne pollue pas l'autre.)
+        removeBackground(&rgba, w: W, h: H, bg: bg)
+        var label = [Int32](repeating: -1, count: W * H)
+        var comps: [(area: Int, x0: Int, y0: Int, x1: Int, y1: Int, sx: Double, sy: Double)] = []
+        for start in 0..<(W * H) where label[start] < 0 && rgba[start * 4 + 3] > 24 {
+            let id = Int32(comps.count)
+            var c = (area: 0, x0: W, y0: H, x1: 0, y1: 0, sx: 0.0, sy: 0.0)
+            var stack = [start]; label[start] = id
+            while let j = stack.popLast() {
+                let x = j % W, y = j / W
+                c.area += 1; c.x0 = min(c.x0, x); c.x1 = max(c.x1, x + 1); c.y0 = min(c.y0, y); c.y1 = max(c.y1, y + 1)
+                c.sx += Double(x); c.sy += Double(y)
+                for dy in -1...1 { for dx in -1...1 where dx != 0 || dy != 0 {
+                    let nx = x + dx, ny = y + dy
+                    guard nx >= 0, ny >= 0, nx < W, ny < H else { continue }
+                    let n = ny * W + nx
+                    if label[n] < 0 && rgba[n * 4 + 3] > 24 { label[n] = id; stack.append(n) }
                 }}
-                removeBackground(&p, w: cw, h: ch, bg: bg)
-                cells.append(Cell(pixels: p, w: cw, h: ch, box: bbox(p, w: cw, h: ch)))
             }
+            comps.append(c)
+        }
+        let maxArea = comps.map(\.area).max() ?? 1
+        let big = comps.indices.filter { comps[$0].area >= maxArea / 12 }
+        // Les miettes (poils, moustaches) rejoignent la grande tache la plus proche, si elle est tout près.
+        var owner = [Int](repeating: -1, count: comps.count)
+        for i in comps.indices {
+            if big.contains(i) { owner[i] = i; continue }
+            let c = comps[i]
+            var best = -1, bestD = Double(max(W, H)) * 0.02
+            for b in big {
+                let o = comps[b]
+                let dx = Double(max(0, max(o.x0 - c.x1, c.x0 - o.x1))), dy = Double(max(0, max(o.y0 - c.y1, c.y0 - o.y1)))
+                let d = (dx * dx + dy * dy).squareRoot()
+                if d < bestD { bestD = d; best = b }
+            }
+            owner[i] = best
+        }
+        let cw = W / cols, ch = H / rows
+        var cellOf: [Int: Int] = [:]   // tache → case
+        for b in big {
+            let c = comps[b]
+            let col = min(cols - 1, Int(c.sx / Double(c.area)) / cw), row = min(rows - 1, Int(c.sy / Double(c.area)) / ch)
+            let cell = row * cols + col
+            // Une seule tache par case : on garde la plus grosse.
+            if let prev = cellOf.first(where: { $0.value == cell })?.key, comps[prev].area >= c.area { continue }
+            cellOf = cellOf.filter { $0.value != cell }
+            cellOf[b] = cell
+        }
+        var cells: [Cell] = []
+        for cell in 0..<(cols * rows) {
+            var p = [UInt8](repeating: 0, count: W * H * 4)
+            var any = false
+            if let b = cellOf.first(where: { $0.value == cell })?.key {
+                for j in 0..<(W * H) where label[j] >= 0 && owner[Int(label[j])] == b {
+                    let i = j * 4; p[i] = rgba[i]; p[i+1] = rgba[i+1]; p[i+2] = rgba[i+2]; p[i+3] = rgba[i+3]; any = true
+                }
+            }
+            cells.append(Cell(pixels: p, w: W, h: H, box: any ? bbox(p, w: W, h: H) : (0, 0, 1, 1)))
         }
 
         // Échelle commune : la chatte assise fait `artHeight` unités de haut.
@@ -48,7 +95,15 @@ enum SheetImporter {
         let sitIndex = assignments.first { $0.0 == "sit" }?.1.first ?? 0
         let sitBox = cells[sitIndex].box
         let target = Double(CatRenderer.artHeight * unit)
-        let k = target / Double(max(1, sitBox.y1 - sitBox.y0))
+        var k = target / Double(max(1, sitBox.y1 - sitBox.y0))
+        // Planche complémentaire (ex. une ligne de marche) : même taille que les images déjà importées.
+        if let ref = matchHeightOf, let refImg = PixelArt.load(out.appendingPathComponent("\(ref)_0.png")) {
+            let rb = SpriteFX.Bitmap(refImg).box
+            let refH = Double(rb.3 - rb.1)
+            let idx = assignments.first { $0.0 == ref }?.1 ?? []
+            let hs = idx.filter { $0 < cells.count }.map { Double(cells[$0].box.y1 - cells[$0].box.y0) }.sorted()
+            if !hs.isEmpty { k = refH / hs[hs.count / 2] }
+        }
         let canvasW = CatRenderer.W * unit, canvasH = CatRenderer.H * unit
 
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)

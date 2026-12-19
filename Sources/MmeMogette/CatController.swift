@@ -266,7 +266,7 @@ final class CatController {
         switch state {
         case .sitting: return blinking > 0 ? sprites.frame(.blink, 0) : sprites.frame(.sit, Int(animClock / 0.22))
         case .petted: return sprites.frame(.blink, 0)
-        case .walking: return sprites.frame(.walk, Int(animClock / (sprites.isCustom ? 0.16 : 0.11)))
+        case .walking: return sprites.frame(.walk, Int(animClock / (sprites.isCustom ? 0.9 / Double(sprites.count(.walk)) : 0.11)))
         case .grooming: return sprites.frame(.lick, Int(animClock / 0.16))
         case .stretching:
             let n = sprites.count(.stretch)
