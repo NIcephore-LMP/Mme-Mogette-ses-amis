@@ -1,0 +1,281 @@
+import AppKit
+import QuartzCore
+
+enum CatState {
+    case sitting, walking, stretching, sleeping, chasing, petted, rearing, lounging
+}
+
+/// Petite particule qui flotte (cœur, Z de sommeil).
+private struct Floater {
+    let layer: CALayer
+    var velocity: CGPoint
+    var life: TimeInterval
+    let maxLife: TimeInterval
+}
+
+/// Le cerveau du chat : machine à états + rendu de ses calques.
+/// Toutes les distances sont en « pixels d'art » multipliés par `scale` (points par pixel d'art).
+@MainActor
+final class CatController {
+    let root: CALayer
+    let sprites: SpriteLibrary
+    private let cat = CALayer()
+
+    private(set) var scale: CGFloat = 4
+    private var walkRange: ClosedRange<CGFloat> = 0...800 // centre du chat, coordonnées locales
+
+    private(set) var x: CGFloat = 300
+    private var hop: CGFloat = 0
+    private var hopVelocity: CGFloat = 0
+    private var facingRight = true
+
+    private(set) var state: CatState = .sitting
+    private var stateElapsed: TimeInterval = 0
+    private var stateDuration: TimeInterval = 3
+    private var afterStretch: CatState = .sitting
+    private var targetX: CGFloat = 0
+    private var animClock: TimeInterval = 0
+    private var blinkCountdown: TimeInterval = 3
+    private var blinking: TimeInterval = 0
+    private var zCountdown: TimeInterval = 0
+    private var awakeFor: TimeInterval = 0
+
+    private var yarn: YarnToy?
+    private var floaters: [Floater] = []
+
+    // Vitesses en pixels d'art par seconde
+    private let walkSpeed: CGFloat = 16
+    private let runSpeed: CGFloat = 70
+
+    init(root: CALayer, sprites: SpriteLibrary) {
+        self.root = root
+        self.sprites = sprites
+        cat.anchorPoint = CGPoint(x: 0.5, y: 0)
+        cat.magnificationFilter = .nearest
+        cat.minificationFilter = .nearest
+        root.addSublayer(cat)
+        enter(.sitting)
+    }
+
+    /// Rectangle du chat dans les coordonnées du calque racine (pour le clic).
+    var hitRect: CGRect { cat.frame.insetBy(dx: -scale, dy: -scale) }
+
+    func configure(scale: CGFloat, minX: CGFloat, maxX: CGFloat) {
+        self.scale = scale
+        let half = CGFloat(sprites.frame(.sit, 0).width) * scale / 2
+        let lo = minX + half, hi = max(lo, maxX - half)
+        walkRange = lo...hi
+        x = min(max(x, lo), hi)
+        targetX = min(max(targetX, lo), hi)
+        yarn?.scale = scale
+        render()
+    }
+
+    // MARK: - Commandes (menu, clic)
+
+    func play() { enter(.chasing) }
+    func nap() { enter(.sleeping) }
+    func stretchNow() { afterStretch = .sitting; enter(.stretching) }
+    func stroll() { enter(.walking) }
+    func rearUp() { enter(.rearing) }
+    func rollOver() { enter(.lounging) }
+
+    func pet() {
+        spawnFloater(sprites.heart, rising: true)
+        switch state {
+        case .sleeping:
+            afterStretch = .sitting
+            enter(.stretching)
+        case .lounging:
+            stateDuration = max(stateDuration, stateElapsed + 4) // elle adore les grattouilles
+        case .chasing:
+            break
+        default:
+            Double.random(in: 0..<1) < 0.3 ? enter(.lounging) : enter(.petted)
+        }
+    }
+
+    // MARK: - Machine à états
+
+    private func enter(_ new: CatState) {
+        if state == .chasing && new != .chasing { yarn?.leave() }
+        state = new
+        stateElapsed = 0
+        animClock = 0
+        switch new {
+        case .sitting:
+            stateDuration = .random(in: 3...8)
+        case .walking:
+            let span = walkRange.upperBound - walkRange.lowerBound
+            var t = CGFloat.random(in: walkRange)
+            if abs(t - x) < min(60 * scale, span / 3) { // éviter les micro-promenades
+                t = x < walkRange.lowerBound + span / 2 ? walkRange.upperBound - CGFloat.random(in: 0...span / 4)
+                                                       : walkRange.lowerBound + CGFloat.random(in: 0...span / 4)
+            }
+            targetX = t
+            facingRight = targetX > x
+            stateDuration = .infinity
+        case .stretching:
+            stateDuration = 2.2
+        case .sleeping:
+            stateDuration = .random(in: 25...70)
+            zCountdown = 1
+        case .chasing:
+            stateDuration = .random(in: 12...18)
+            if yarn == nil || yarn?.isLeaving == true {
+                yarn?.remove()
+                let dir: CGFloat = facingRight ? 1 : -1
+                var start = x + dir * 90 * scale
+                if !walkRange.contains(start) { start = x - dir * 90 * scale }
+                start = min(max(start, walkRange.lowerBound), walkRange.upperBound)
+                yarn = YarnToy(root: root, image: sprites.yarn, scale: scale, x: start)
+            }
+        case .petted:
+            stateDuration = 1.8
+        case .rearing:
+            stateDuration = .random(in: 2.2...3.5)
+        case .lounging:
+            stateDuration = .random(in: 6...14)
+        }
+    }
+
+    private func decideNext() {
+        let r = Double.random(in: 0..<1)
+        if awakeFor > 150 && r < 0.4 { enter(.sleeping); return }
+        switch r {
+        case ..<0.50: enter(.walking)
+        case ..<0.62: afterStretch = .walking; enter(.stretching)
+        case ..<0.67: enter(.chasing)
+        case ..<0.73: enter(.sleeping)
+        case ..<0.79: enter(.rearing)
+        case ..<0.85: enter(.lounging)
+        default: enter(.sitting)
+        }
+    }
+
+    // MARK: - Boucle
+
+    func tick(_ dt: TimeInterval) {
+        stateElapsed += dt
+        animClock += dt
+        awakeFor = state == .sleeping ? 0 : awakeFor + dt
+
+        switch state {
+        case .sitting:
+            if stateElapsed > stateDuration { decideNext() }
+        case .walking:
+            let step = walkSpeed * scale * CGFloat(dt)
+            if abs(targetX - x) <= step { x = targetX; enter(.sitting) }
+            else { x += targetX > x ? step : -step }
+        case .stretching:
+            if stateElapsed > stateDuration { enter(afterStretch) }
+        case .sleeping:
+            zCountdown -= dt
+            if zCountdown <= 0 { spawnFloater(sprites.zee, rising: true); zCountdown = 1.8 }
+            if stateElapsed > stateDuration { afterStretch = .sitting; enter(.stretching) }
+        case .chasing:
+            tickChase(dt)
+        case .petted, .rearing:
+            if stateElapsed > stateDuration { enter(.sitting) }
+        case .lounging:
+            if stateElapsed > stateDuration { afterStretch = .sitting; enter(.stretching) }
+        }
+
+        // Saut (bond sur la pelote)
+        if hop > 0 || hopVelocity > 0 {
+            hopVelocity -= 900 * scale / 4 * CGFloat(dt)
+            hop += hopVelocity * CGFloat(dt)
+            if hop <= 0 { hop = 0; hopVelocity = 0 }
+        }
+
+        // Clignement des yeux
+        blinkCountdown -= dt
+        if blinkCountdown <= 0 { blinking = 0.15; blinkCountdown = .random(in: 2.5...6) }
+        blinking = max(0, blinking - dt)
+
+        yarn?.update(dt, range: walkRange, catX: x)
+        if let y = yarn, y.isGone { yarn = nil }
+        updateFloaters(dt)
+        render()
+    }
+
+    private func tickChase(_ dt: TimeInterval) {
+        guard let yarn else { enter(.sitting); return }
+        if stateElapsed > stateDuration { enter(.sitting); return }
+        let dx = yarn.x - x
+        let reach = 14 * scale
+        if abs(dx) > reach {
+            facingRight = dx > 0
+            let step = runSpeed * scale * CGFloat(dt)
+            x += dx > 0 ? min(step, dx - reach) : max(-step, dx + reach)
+        } else if hop == 0 {
+            facingRight = dx > 0
+            hopVelocity = 160 * scale / 4
+            hop = 0.01
+            yarn.flee(from: x)
+        }
+        x = min(max(x, walkRange.lowerBound), walkRange.upperBound)
+    }
+
+    // MARK: - Particules
+
+    private func spawnFloater(_ image: CGImage, rising: Bool) {
+        let l = CALayer()
+        l.contents = image
+        l.magnificationFilter = .nearest
+        let s = scale * 0.75
+        l.bounds = CGRect(x: 0, y: 0, width: CGFloat(image.width) * s, height: CGFloat(image.height) * s)
+        let headX = x + (facingRight ? 1 : -1) * CGFloat(sprites.frame(.sit, 0).width) * scale * 0.3
+        l.position = CGPoint(x: headX, y: CGFloat(sprites.artHeight) * scale + hop)
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        root.addSublayer(l)
+        CATransaction.commit()
+        floaters.append(Floater(layer: l, velocity: CGPoint(x: (facingRight ? 1 : -1) * 4 * scale, y: 12 * scale),
+                                life: 0, maxLife: 1.6))
+    }
+
+    private func updateFloaters(_ dt: TimeInterval) {
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        for i in floaters.indices {
+            floaters[i].life += dt
+            let f = floaters[i]
+            f.layer.position.x += f.velocity.x * CGFloat(dt) + sin(f.life * 6) * scale * 0.2
+            f.layer.position.y += f.velocity.y * CGFloat(dt)
+            f.layer.opacity = Float(max(0, 1 - f.life / f.maxLife))
+        }
+        floaters.removeAll { f in
+            if f.life >= f.maxLife { f.layer.removeFromSuperlayer(); return true }
+            return false
+        }
+        CATransaction.commit()
+    }
+
+    // MARK: - Rendu
+
+    private func currentFrame() -> CGImage {
+        switch state {
+        case .sitting: return sprites.frame(.sit, blinking > 0 ? 1 : 0)
+        case .petted: return sprites.frame(.sit, 1)
+        case .walking: return sprites.frame(.walk, Int(animClock / 0.16))
+        case .stretching: return sprites.frame(.stretch, Int(animClock / 0.3))
+        case .sleeping: return sprites.frame(.sleep, Int(animClock / 0.8))
+        case .rearing: return sprites.frame(.rear, Int(animClock / 0.35))
+        case .lounging: return sprites.frame(.back, Int(animClock / 0.5))
+        case .chasing:
+            if hop > 0 { return sprites.frame(.run, 0) }
+            if let yarn, abs(yarn.x - x) <= 14 * scale + 1 { return sprites.frame(.sit, 0) }
+            return sprites.frame(.run, Int(animClock / 0.09))
+        }
+    }
+
+    private func render() {
+        let img = currentFrame()
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        cat.contents = img
+        cat.bounds = CGRect(x: 0, y: 0, width: CGFloat(img.width) * scale, height: CGFloat(img.height) * scale)
+        cat.position = CGPoint(x: x.rounded(), y: hop.rounded())
+        let breath: CGFloat = state == .sleeping ? 1 + 0.04 * CGFloat(sin(animClock * 2.2)) : 1
+        cat.transform = CATransform3DMakeScale(facingRight ? 1 : -1, breath, 1)
+        CATransaction.commit()
+    }
+}

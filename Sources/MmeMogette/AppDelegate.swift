@@ -1,0 +1,194 @@
+import AppKit
+import ServiceManagement
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private let window = PlaygroundWindow()
+    private let sprites = SpriteLibrary()
+    private var cat: CatController!
+    private var statusItem: NSStatusItem!
+    private var timer: Timer?
+    private var lastTick = CACurrentMediaTime()
+    private var geometry: DockGeometry?
+    private var geometryCheck: TimeInterval = 0
+    private var catVisible = true
+
+    /// Facteur de taille choisi dans le menu (0.75 petit, 1 normal, 1.4 grand).
+    private var sizeFactor: CGFloat {
+        get { let v = UserDefaults.standard.double(forKey: "sizeFactor"); return v > 0 ? v : 1 }
+        set { UserDefaults.standard.set(Double(newValue), forKey: "sizeFactor") }
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        cat = CatController(root: window.playground.layer!, sprites: sprites)
+        window.playground.onClick = { [weak self] in self?.cat.pet() }
+        setupStatusItem()
+        relayout(force: true)
+        window.orderFrontRegardless()
+
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
+                                               object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.relayout(force: true) }
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification,
+                                                          object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.relayout(force: false) }
+        }
+
+        let t = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+        startDebugSnapshotsIfAsked()
+    }
+
+    /// Débogage : `MOGETTE_SNAPSHOT=/dossier` enregistre une image de la scène toutes les 1,5 s.
+    private func startDebugSnapshotsIfAsked() {
+        guard let dir = ProcessInfo.processInfo.environment["MOGETTE_SNAPSHOT"] else { return }
+        var n = 0
+        Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let layer = self.window.playground.layer else { return }
+                let size = layer.bounds.size
+                guard size.width > 0, let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
+                    bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+                ctx.setFillColor(NSColor(hex: 0x3B4A63).cgColor)
+                ctx.fill(CGRect(origin: .zero, size: size))
+                layer.render(in: ctx)
+                if let img = ctx.makeImage() {
+                    PixelArt.writePNG(img, to: URL(fileURLWithPath: dir).appendingPathComponent(String(format: "snap%03d.png", n)))
+                }
+                n += 1
+            }
+        }
+    }
+
+    // MARK: - Boucle principale
+
+    private func tick() {
+        let now = CACurrentMediaTime()
+        let dt = min(now - lastTick, 0.1)
+        lastTick = now
+
+        // Le Dock peut changer (taille, masquage, position) : on vérifie toutes les 2 s.
+        geometryCheck += dt
+        if geometryCheck > 2 { geometryCheck = 0; relayout(force: false) }
+
+        cat.tick(dt)
+
+        // Le chat est cliquable ; le reste de la fenêtre laisse passer les clics.
+        let mouse = NSEvent.mouseLocation
+        let local = CGPoint(x: mouse.x - window.frame.minX, y: mouse.y - window.frame.minY)
+        let overCat = catVisible && cat.hitRect.contains(local)
+        if window.ignoresMouseEvents == overCat { window.ignoresMouseEvents = !overCat }
+    }
+
+    /// Recalcule la taille du chat et la position de la fenêtre selon l'écran et le Dock.
+    private func relayout(force: Bool) {
+        let g = DockGeometry.current()
+        guard force || g != geometry else { return }
+        geometry = g
+
+        // Taille : environ 80 % de la hauteur du Dock, en multiple entier de pixels (pixel art net).
+        let target = g.dockHeight * 0.7 * sizeFactor
+        var scale = (target / CGFloat(sprites.artHeight)).rounded()
+        // Garde-fou pour les très petits / très grands écrans.
+        let maxByWidth = (g.screenFrame.width / 12 / CGFloat(sprites.artHeight)).rounded(.down)
+        scale = min(max(scale, 2), max(2, min(10, maxByWidth)))
+
+        let height = CGFloat(sprites.artHeight) * scale * 3
+        let sink = g.onDock ? scale : 0 // les pattes posées sur le rebord du Dock
+        let frame = CGRect(x: g.screenFrame.minX, y: g.floorY - sink, width: g.screenFrame.width, height: height)
+        window.setFrame(frame, display: false)
+        cat.configure(scale: scale, minX: g.minX - g.screenFrame.minX, maxX: g.maxX - g.screenFrame.minX)
+    }
+
+    // MARK: - Menu de la barre des menus
+
+    private func setupStatusItem() {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        let icon = PixelArt.upscale(sprites.frame(.sit, 0), by: 2)
+        let img = NSImage(cgImage: icon, size: NSSize(width: 18 * CGFloat(icon.width) / CGFloat(icon.height), height: 18))
+        statusItem.button?.image = img
+        statusItem.button?.toolTip = "Mme Mogette"
+        let menu = NSMenu()
+        menu.delegate = self
+        statusItem.menu = menu
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        func item(_ title: String, _ action: Selector, checked: Bool = false, tag: Int = 0) -> NSMenuItem {
+            let i = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            i.target = self
+            i.state = checked ? .on : .off
+            i.tag = tag
+            return i
+        }
+        menu.addItem(item("Jouer à la ficelle", #selector(menuPlay)))
+        menu.addItem(item("Faire une sieste", #selector(menuNap)))
+        menu.addItem(item("S'étirer", #selector(menuStretch)))
+        menu.addItem(item("Se promener", #selector(menuWalk)))
+        menu.addItem(item("Se mettre debout", #selector(menuRear)))
+        menu.addItem(item("Se rouler sur le dos", #selector(menuBack)))
+        menu.addItem(.separator())
+
+        let sizeMenu = NSMenu()
+        for (idx, (name, f)) in [("Petit", 0.75), ("Normal", 1.0), ("Grand", 1.4)].enumerated() {
+            sizeMenu.addItem(item(name, #selector(menuSize(_:)), checked: abs(sizeFactor - f) < 0.01, tag: idx))
+        }
+        let sizeItem = NSMenuItem(title: "Taille", action: nil, keyEquivalent: "")
+        sizeItem.submenu = sizeMenu
+        menu.addItem(sizeItem)
+
+        menu.addItem(item("Rester sur la largeur du Dock…", #selector(menuAccessibility),
+                          checked: AXIsProcessTrusted()))
+        menu.addItem(item("Ouvrir à l'ouverture de session", #selector(menuLogin),
+                          checked: SMAppService.mainApp.status == .enabled))
+        menu.addItem(item(catVisible ? "Cacher le chat" : "Montrer le chat", #selector(menuToggle)))
+        menu.addItem(.separator())
+        let quit = NSMenuItem(title: "Quitter Mme Mogette", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(quit)
+    }
+
+    @objc private func menuPlay() { cat.play() }
+    @objc private func menuNap() { cat.nap() }
+    @objc private func menuStretch() { cat.stretchNow() }
+    @objc private func menuWalk() { cat.stroll() }
+    @objc private func menuRear() { cat.rearUp() }
+    @objc private func menuBack() { cat.rollOver() }
+
+    @objc private func menuSize(_ sender: NSMenuItem) {
+        sizeFactor = [0.75, 1.0, 1.4][sender.tag]
+        relayout(force: true)
+    }
+
+    @objc private func menuAccessibility() {
+        if AXIsProcessTrusted() { relayout(force: true); return }
+        let alert = NSAlert()
+        alert.messageText = "Garder le chat sur le Dock"
+        alert.informativeText = "Pour connaître la largeur exacte du Dock, Mme Mogette a besoin de l'autorisation « Accessibilité ». Sans elle, le chat se promène sur toute la largeur de l'écran."
+        alert.addButton(withTitle: "Autoriser…")
+        alert.addButton(withTitle: "Plus tard")
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertFirstButtonReturn { DockGeometry.requestAccessibility() }
+    }
+
+    @objc private func menuLogin() {
+        do {
+            if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() }
+            else { try SMAppService.mainApp.register() }
+        } catch {
+            let alert = NSAlert(error: error)
+            NSApp.activate(ignoringOtherApps: true)
+            alert.runModal()
+        }
+    }
+
+    @objc private func menuToggle() {
+        catVisible.toggle()
+        if catVisible { window.orderFrontRegardless() } else { window.orderOut(nil) }
+    }
+}

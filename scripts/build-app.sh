@@ -1,0 +1,76 @@
+#!/bin/bash
+# Construit « Mme Mogette.app » (Intel + Apple Silicon) et un .zip prêt à partager.
+# Usage : ./scripts/build-app.sh            → dist/Mme Mogette.app + dist/MmeMogette.zip
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+APP_NAME="Mme Mogette"
+BUNDLE_ID="app.mmemogette.desktop"
+VERSION="${VERSION:-0.1.0}"
+MIN_MACOS="13.0"
+BUILD=build
+DIST=dist
+APP="$DIST/$APP_NAME.app"
+
+mkdir -p "$BUILD" "$DIST"
+SOURCES=(Sources/MmeMogette/*.swift)
+
+# Contournement d'un bug des Command Line Tools d'Apple (module « SwiftBridging » défini deux fois) :
+# on masque l'ancien fichier en double via une surcouche, sans rien modifier sur le système.
+OVERLAY_FLAGS=()
+STALE=/Library/Developer/CommandLineTools/usr/include/swift/module.modulemap
+if [[ -f "$STALE" && -f "$(dirname "$STALE")/bridging.modulemap" ]]; then
+  : > "$BUILD/empty.modulemap"
+  cat > "$BUILD/overlay.yaml" <<YAML
+{ "version": 0, "case-sensitive": "false", "roots": [ { "type": "file", "name": "$STALE", "external-contents": "$PWD/$BUILD/empty.modulemap" } ] }
+YAML
+  OVERLAY_FLAGS=(-vfsoverlay "$BUILD/overlay.yaml" -Xcc -ivfsoverlay -Xcc "$BUILD/overlay.yaml")
+fi
+
+compile() { # $1 = arch
+  echo "→ Compilation $1…"
+  swiftc -swift-version 5 -O ${OVERLAY_FLAGS[@]+"${OVERLAY_FLAGS[@]}"} \
+    -target "$1-apple-macosx$MIN_MACOS" "${SOURCES[@]}" -o "$BUILD/MmeMogette-$1"
+}
+compile arm64
+if compile x86_64; then
+  lipo -create "$BUILD/MmeMogette-arm64" "$BUILD/MmeMogette-x86_64" -output "$BUILD/MmeMogette"
+else
+  echo "⚠︎ Compilation Intel impossible : l'app ne tournera que sur les Mac Apple Silicon."
+  cp "$BUILD/MmeMogette-arm64" "$BUILD/MmeMogette"
+fi
+
+echo "→ Assemblage de $APP"
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp "$BUILD/MmeMogette" "$APP/Contents/MacOS/MmeMogette"
+[[ -d Resources/Sprites ]] && cp -R Resources/Sprites "$APP/Contents/Resources/"
+[[ -f Resources/AppIcon.icns ]] && cp Resources/AppIcon.icns "$APP/Contents/Resources/"
+
+cat > "$APP/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>$APP_NAME</string>
+  <key>CFBundleDisplayName</key><string>$APP_NAME</string>
+  <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
+  <key>CFBundleExecutable</key><string>MmeMogette</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>CFBundleVersion</key><string>$VERSION</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>LSMinimumSystemVersion</key><string>$MIN_MACOS</string>
+  <key>LSUIElement</key><true/>
+  <key>NSHighResolutionCapable</key><true/>
+</dict>
+</plist>
+PLIST
+
+# Signature « ad hoc » (gratuite). Pour éviter l'avertissement Gatekeeper chez les autres,
+# il faudra une signature Developer ID + notarisation (compte Apple Developer, 99 €/an).
+codesign --force --deep --sign - "$APP"
+
+rm -f "$DIST/MmeMogette.zip"
+ditto -c -k --keepParent "$APP" "$DIST/MmeMogette.zip"
+echo "✓ Prêt : $APP et $DIST/MmeMogette.zip"
