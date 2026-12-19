@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Installer Mme Mogette et ses amis</title>
+<style>
+  :root { --ink:#2b2420; --soft:#6f625a; --line:#e6ddd3; --paper:#fbf8f4; --accent:#c8743f; --blue:#0a67d8; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink);
+         font: 17px/1.5 -apple-system, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 36px 28px 48px; }
+  h1 { font-size: 30px; margin: 0 0 6px; }
+  .lead { color: var(--soft); margin: 0 0 28px; }
+  .why { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 18px; margin-bottom:30px; }
+  .step { display:grid; grid-template-columns: 44px 1fr; gap: 6px 16px; margin: 0 0 34px; }
+  .num { width:40px; height:40px; border-radius:50%; background:var(--accent); color:#fff; font-weight:700;
+         display:flex; align-items:center; justify-content:center; font-size:20px; }
+  .step h2 { font-size: 20px; margin: 6px 0 4px; }
+  .step p { margin: 0 0 12px; color: var(--soft); }
+  .shot { grid-column: 2; }
+  b.btn { color: var(--ink); }
+
+  /* --- Maquettes d'écrans macOS --- */
+  .mac { background:#ececec; border-radius:12px; border:1px solid #cfcfcf; box-shadow:0 10px 30px rgba(0,0,0,.12);
+         overflow:hidden; font-family:-apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  .alert { overflow: visible; width: 300px; margin: 0; padding: 22px 20px 16px; text-align:center; background:#f2f2f2; }
+  .alert .icon { width:64px; height:64px; margin: 0 auto 10px; border-radius:14px;
+                 background: radial-gradient(circle at 50% 38%, #f6e7d2 0 34%, #d9a074 35% 52%, #f3e3cf 53%); }
+  .alert h3 { font-size: 14px; margin: 0 0 8px; }
+  .alert small { display:block; font-size: 12px; color:#4b4b4b; margin-bottom: 14px; line-height:1.35; }
+  .alert .b { display:block; width:100%; padding:6px; border-radius:7px; font-size:13px; margin-top:7px;
+              background:#fff; border:1px solid #d0d0d0; color:#222; }
+  .alert .b.main { background: var(--blue); color:#fff; border-color: var(--blue); }
+  .hl { outline: 3px solid #ff3b30; outline-offset: 3px; border-radius: 8px; position: relative; }
+  .hl::after { content: "← clique ici"; position:absolute; left: calc(100% + 14px); top:50%; transform:translateY(-50%);
+               color:#ff3b30; font-weight:700; font-size:14px; white-space:nowrap; }
+  .hl.left::after { content: "clique ici →"; left:auto; right: calc(100% + 14px); }
+  .hl.above::after { content: "clique ici ↓"; left: 50%; right:auto; top: -14px; transform: translate(-50%, -100%); }
+
+  .settings { display:grid; grid-template-columns: 190px 1fr; height: 300px; background:#fff; }
+  .side { background:#e9e7ea; padding: 38px 10px 10px; font-size: 13px; }
+  .side div { padding: 5px 8px; border-radius: 6px; display:flex; gap:8px; align-items:center; color:#333; }
+  .side i { width:18px; height:18px; border-radius:5px; display:inline-block; flex:none; }
+  .side .sel { background: var(--blue); color:#fff; }
+  .pane { padding: 18px 22px; font-size: 13px; color:#333; }
+  .pane h4 { margin: 0 0 12px; font-size: 16px; }
+  .pane .row { border:1px solid #e3e3e3; border-radius: 9px; padding: 10px 12px; margin-bottom: 10px; color:#666; }
+  .pane .sec { font-weight: 600; margin: 16px 0 34px; color:#222; }
+  .pane .blocked { display:flex; align-items:center; justify-content:space-between; gap: 12px; border:1px solid #e3e3e3;
+                   border-radius: 9px; padding: 12px; }
+  .pane .blocked button { white-space: nowrap; font: inherit; padding: 5px 12px; border-radius: 7px; border:1px solid #cfcfcf; background:#fff; }
+  .dots { position:absolute; top:12px; left:12px; display:flex; gap:7px; }
+  .dots span { width:12px; height:12px; border-radius:50%; background:#ff5f57; }
+  .dots span:nth-child(2) { background:#febc2e; } .dots span:nth-child(3) { background:#28c840; }
+  .win { position: relative; }
+  .scroll { position:absolute; right: 18px; top: 120px; color:#ff3b30; font-weight:700; font-size:13px; }
+
+  .menubar { height: 30px; background: rgba(240,240,240,.95); display:flex; align-items:center; gap:18px; padding: 0 14px;
+             font-size: 13px; border-bottom:1px solid #d8d8d8; }
+  .menubar .right { margin-left:auto; display:flex; gap:16px; align-items:center; color:#333; }
+  .paw { font-size: 15px; }
+  .desk { height: 110px; background: linear-gradient(#8fb3d9, #c9d8e8); position:relative; }
+  .dock { position:absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 70%; height: 34px;
+          background: rgba(255,255,255,.45); border-radius: 12px; }
+  .cat { position:absolute; bottom: 40px; left: 44%; font-size: 30px; }
+  .older { background:#fff; border:1px dashed var(--line); border-radius:12px; padding:14px 18px; color: var(--soft); }
+  footer { color: var(--soft); font-size: 14px; margin-top: 30px; }
+  code { font-size: 12px; background:#fff; border:1px solid var(--line); border-radius:6px; padding:2px 5px; word-break: break-all; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🐾 Installer Mme Mogette et ses amis</h1>
+  <p class="lead">Des chats qui se promènent sur ton Dock. 2 minutes, à faire une seule fois.</p>
+
+  <div class="why">
+    <b>Pourquoi macOS bloque l'app la première fois ?</b><br>
+    Elle n'a pas été achetée sur l'App Store, alors macOS demande ta permission avant de l'ouvrir.
+    Elle ne contient rien de dangereux : il suffit de lui dire « oui » une fois, en suivant ces étapes.
+  </div>
+
+  <section class="step">
+    <div class="num">1</div>
+    <div>
+      <h2>Range l'app dans Applications</h2>
+      <p>Décompresse le zip (double-clic), puis glisse <b>Mme Mogette et ses amis</b> dans le dossier <b>Applications</b>.</p>
+    </div>
+  </section>
+
+  <section class="step">
+    <div class="num">2</div>
+    <div>
+      <h2>Double-clique sur l'app, puis clique sur « Terminé »</h2>
+      <p>macOS affiche un message qui dit qu'il n'a pas pu vérifier l'app. C'est normal : clique sur <b class="btn">Terminé</b>
+         (ou <b class="btn">OK</b>). <u>Ne clique pas</u> sur « Placer dans la corbeille ».</p>
+    </div>
+    <div class="shot">
+      <div class="mac alert">
+        <div class="icon"></div>
+        <h3>« Mme Mogette et ses amis » n'a pas été ouvert</h3>
+        <small>Apple n'a pas pu confirmer que « Mme Mogette et ses amis » ne contenait pas de logiciel malveillant…</small>
+        <span class="b">Placer dans la corbeille</span>
+        <span class="b main hl">Terminé</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="step">
+    <div class="num">3</div>
+    <div>
+      <h2>Ouvre Réglages Système › Confidentialité et sécurité</h2>
+      <p>Clique sur la pomme  tout en haut à gauche de l'écran, puis <b>Réglages Système…</b>
+         Dans la colonne de gauche, choisis <b>Confidentialité et sécurité</b>.
+         Descends tout en bas de la page, jusqu'à la partie <b>Sécurité</b>, et clique sur <b class="btn">Ouvrir quand même</b>.</p>
+    </div>
+    <div class="shot">
+      <div class="mac win">
+        <div class="dots"><span></span><span></span><span></span></div>
+        <div class="settings">
+          <div class="side">
+            <div><i style="background:#8e8e93"></i>Général</div>
+            <div><i style="background:#0a84ff"></i>Apparence</div>
+            <div><i style="background:#30b0c7"></i>Bureau et Dock</div>
+            <div><i style="background:#5e5ce6"></i>Écrans</div>
+            <div class="sel"><i style="background:#fff"></i>Confidentialité et sécurité</div>
+            <div><i style="background:#ff9f0a"></i>Notifications</div>
+          </div>
+          <div class="pane">
+            <h4>Confidentialité et sécurité</h4>
+            <div class="row">Service de localisation, Contacts, Calendriers…</div>
+            <div class="sec">Sécurité</div>
+            <div class="blocked">
+              <span>« Mme Mogette et ses amis » a été bloqué pour protéger votre Mac.</span>
+              <button class="hl above">Ouvrir quand même</button>
+            </div>
+          </div>
+        </div>
+        
+      </div>
+    </div>
+  </section>
+
+  <section class="step">
+    <div class="num">4</div>
+    <div>
+      <h2>Confirme avec « Ouvrir quand même »</h2>
+      <p>Clique encore sur <b class="btn">Ouvrir quand même</b>, puis tape le mot de passe de ton Mac (ou pose ton doigt sur Touch ID).</p>
+    </div>
+    <div class="shot">
+      <div class="mac alert">
+        <div class="icon"></div>
+        <h3>Ouvrir « Mme Mogette et ses amis » ?</h3>
+        <small>L'identité du développeur ne peut pas être confirmée…</small>
+        <span class="b main hl">Ouvrir quand même</span>
+        <span class="b">Placer dans la corbeille</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="step">
+    <div class="num">5</div>
+    <div>
+      <h2>C'est prêt ! 🎉</h2>
+      <p>Le chat apparaît sur ton Dock, et une petite <b>patte 🐾</b> s'affiche en haut à droite de l'écran.
+         Clique dessus pour choisir ton compagnon (Mme Mogette ou M.Maurice), le faire jouer, dormir, le bloquer dans une position…
+         Clique sur le chat pour le caresser. Les fois suivantes, l'app s'ouvre normalement.</p>
+    </div>
+    <div class="shot">
+      <div class="mac">
+        <div class="menubar"><b></b><span>Finder</span><div class="right"><span class="paw hl left">🐾</span><span>🔋</span><span>14:30</span></div></div>
+        <div class="desk"><div class="cat">🐈</div><div class="dock"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="older">
+    <b>Ton Mac a macOS 13 ou 14 ?</b> C'est encore plus simple : fais un <b>clic droit</b> (ou ctrl + clic) sur l'app,
+    choisis <b>Ouvrir</b>, puis clique à nouveau sur <b>Ouvrir</b>.
+  </div>
+
+  <footer>
+    Pour les habitués du Terminal, une seule ligne fait tout (téléchargement, installation, ouverture) :<br>
+    <code>curl -fsSL https://raw.githubusercontent.com/NIcephore-LMP/Mme-Mogette-ses-amis/main/install.sh | bash</code><br><br>
+    Il faut un Mac sous macOS 13 (Ventura) ou plus récent. Pour quitter l'app : patte 🐾 › Quitter.<br>
+    Dernière version : github.com/NIcephore-LMP/Mme-Mogette-ses-amis/releases/latest
+  </footer>
+</main>
+</body>
+</html>

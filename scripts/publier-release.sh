@@ -13,16 +13,19 @@ if "$GH" release view "$TAG" >/dev/null 2>&1; then
 else
   NOTES="$(git log -1 --format=%s)
 
-## Installer (le plus simple)
-Ouvre l'app **Terminal** (⌘ + Espace, tape « Terminal »), colle cette ligne et appuie sur Entrée :
-\`\`\`
-curl -fsSL https://raw.githubusercontent.com/NIcephore-LMP/Mme-Mogette-ses-amis/main/install.sh | bash
-\`\`\`
-L'app est téléchargée, installée dans Applications et ouverte, sans blocage de sécurité.
+## Installer
+1. Télécharge **Mme.Mogette.et.ses.amis.zip** ci-dessous et double-clique dessus.
+2. Glisse l'app dans **Applications**, puis double-clique dessus : macOS la bloque, clique sur **Terminé**.
+3. **Réglages Système** → **Confidentialité et sécurité** → tout en bas, **Ouvrir quand même**, puis confirme.
 
-## Ou à la main
-Télécharge **Mme.Mogette.et.ses.amis.zip** ci-dessous et décompresse-le. Si macOS dit que l'app ne peut pas être ouverte :
-Réglages Système → Confidentialité et sécurité → tout en bas, **Ouvrir quand même**.
+C'est à faire une seule fois. Le guide illustré est aussi dans le zip (« Comment l'installer.html »).
+
+![Guide d'installation illustré](https://raw.githubusercontent.com/NIcephore-LMP/Mme-Mogette-ses-amis/main/docs/installation.png)
+
+<details><summary>Pour les habitués du Terminal</summary>
+
+\`curl -fsSL https://raw.githubusercontent.com/NIcephore-LMP/Mme-Mogette-ses-amis/main/install.sh | bash\`
+</details>
 
 Mac sous macOS 13 ou plus récent (Apple Silicon ou Intel)."
   "$GH" release create "$TAG" "$ZIP" --target "$(git rev-parse HEAD)" --title "Mme Mogette et ses amis $VERSION" --notes "$NOTES" --latest
