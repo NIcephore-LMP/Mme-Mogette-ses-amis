@@ -93,13 +93,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         // Taille : environ 80 % de la hauteur du Dock, en multiple entier de pixels (pixel art net).
         let target = g.dockHeight * 0.7 * sizeFactor
-        // Sur écran Retina, un pixel d'art peut faire 1,5 point (= 3 pixels physiques) et rester net.
+        // Échelle = points par unité d'art.
         let backing = NSScreen.screens.first { $0.frame == g.screenFrame }?.backingScaleFactor ?? 2
-        let step: CGFloat = backing >= 2 ? 0.5 : 1
+        // Un pixel du dessin = un nombre entier de pixels physiques, pour rester net.
+        let step = CGFloat(CatRenderer.K) / backing
         var scale = ((target / CGFloat(sprites.artHeight)) / step).rounded() * step
         // Garde-fou pour les très petits / très grands écrans.
         let maxByWidth = (g.screenFrame.width / 8 / CGFloat(CatRenderer.W) / step).rounded(.down) * step
-        scale = min(max(scale, 1), max(1, min(6, maxByWidth)))
+        scale = min(max(scale, step), max(step, min(6, maxByWidth)))
 
         let height = CGFloat(CatRenderer.H) * scale * 1.8
         let sink = g.onDock ? scale * 1.5 : 0 // les pattes posées sur le rebord du Dock

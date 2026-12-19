@@ -62,7 +62,7 @@ final class CatController {
 
     func configure(scale: CGFloat, minX: CGFloat, maxX: CGFloat) {
         self.scale = scale
-        let half = CGFloat(sprites.frame(.sit, 0).width) * scale / 2
+        let half = CGFloat(sprites.frame(.sit, 0).width) / CGFloat(CatRenderer.K) * scale / 2
         let lo = minX + half, hi = max(lo, maxX - half)
         walkRange = lo...hi
         x = min(max(x, lo), hi)
@@ -225,7 +225,7 @@ final class CatController {
         l.magnificationFilter = .nearest
         let s = scale * 1.4
         l.bounds = CGRect(x: 0, y: 0, width: CGFloat(image.width) * s, height: CGFloat(image.height) * s)
-        let headX = x + (facingRight ? 1 : -1) * CGFloat(sprites.frame(.sit, 0).width) * scale * 0.3
+        let headX = x + (facingRight ? 1 : -1) * CGFloat(CatRenderer.W) * scale * 0.3
         l.position = CGPoint(x: headX, y: CGFloat(sprites.artHeight) * scale + hop)
         CATransaction.begin(); CATransaction.setDisableActions(true)
         root.addSublayer(l)
@@ -274,7 +274,8 @@ final class CatController {
         let img = currentFrame()
         CATransaction.begin(); CATransaction.setDisableActions(true)
         cat.contents = img
-        cat.bounds = CGRect(x: 0, y: 0, width: CGFloat(img.width) * scale, height: CGFloat(img.height) * scale)
+        let k = CGFloat(CatRenderer.K)
+        cat.bounds = CGRect(x: 0, y: 0, width: CGFloat(img.width) / k * scale, height: CGFloat(img.height) / k * scale)
         cat.position = CGPoint(x: x.rounded(), y: hop.rounded())
         cat.transform = CATransform3DMakeScale(facingRight ? 1 : -1, 1, 1)
         CATransaction.commit()

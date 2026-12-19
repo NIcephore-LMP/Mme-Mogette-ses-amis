@@ -7,8 +7,13 @@ import AppKit
 ///
 /// Toutes les coordonnées sont en pixels d'art, origine en bas à gauche, chat tourné vers la droite.
 enum CatRenderer {
+    /// Taille de la scène en « unités d'art » (les coordonnées des poses).
     static let W = 56
     static let H = 46
+    /// Résolution : chaque unité d'art fait K × K vrais pixels (plus de détails, yeux plus fins).
+    static let K = 2
+    static let PW = W * K, PH = H * K
+    private static let Kd = Double(K)
     /// Hauteur « debout » du chat, sert à calculer l'échelle à l'écran.
     static let artHeight = 36
 
@@ -309,7 +314,7 @@ enum CatRenderer {
             parts.append(Part(shape: .poly([p(1.9, 5.4), p(4.4, 8.9), p(4.8, 4.6)]), mat: .pink, group: g, bias: -1, fluff: 0))
             parts.append(Part(shape: .ellipse(c, 7.2, 6.4, 0), mat: .face, group: g, fluff: 0.1, separate: true))
             parts.append(Part(shape: .ellipse(p(-1, -3.4), 7.2, 3.6, 0), mat: .face, group: g, fluff: 0.32, separate: true))
-            parts.append(Part(shape: .ellipse(p(5, -2.6), 2.6, 2.0, 0), mat: .cream, group: g, fluff: 0))
+            parts.append(Part(shape: .ellipse(p(4.6, -2.9), 2.0, 1.5, 0), mat: .cream, group: g, fluff: 0))
         }
         return (parts, Face(c: c, rx: front ? 7.6 : 7.2, ry: front ? 6.6 : 6.4, front: front, closed: closed, upsideDown: upsideDown))
     }
@@ -317,7 +322,7 @@ enum CatRenderer {
     // MARK: - Rendu
 
     static func render(_ scene: Scene) -> CGImage {
-        let n = W * H
+        let n = PW * PH
         var owner = [Int](repeating: -1, count: n)
         var light = [Double](repeating: 0, count: n)
         let L = normalize(-0.45, 0.62, 0.64)
@@ -329,9 +334,9 @@ enum CatRenderer {
             guard x0 <= x1, y0 <= y1 else { continue }
             for y in y0...y1 {
                 for x in x0...x1 {
-                    if let nrm = sample(part, Double(x) + 0.5, Double(y) + 0.5, x, y) {
-                        owner[y * W + x] = i
-                        light[y * W + x] = max(0, nrm.0 * L.0 + nrm.1 * L.1 + nrm.2 * L.2)
+                    if let nrm = sample(part, (Double(x) + 0.5) / Kd, (Double(y) + 0.5) / Kd, x, y) {
+                        owner[y * PW + x] = i
+                        light[y * PW + x] = max(0, nrm.0 * L.0 + nrm.1 * L.1 + nrm.2 * L.2)
                     }
                 }
             }
@@ -339,26 +344,26 @@ enum CatRenderer {
 
         var color = [UInt32](repeating: 0, count: n)
         var alpha = [UInt8](repeating: 0, count: n)
-        func filled(_ x: Int, _ y: Int) -> Bool { x >= 0 && y >= 0 && x < W && y < H && owner[y * W + x] >= 0 }
+        func filled(_ x: Int, _ y: Int) -> Bool { x >= 0 && y >= 0 && x < PW && y < PH && owner[y * PW + x] >= 0 }
 
-        for y in 0..<H {
-            for x in 0..<W {
-                let i = y * W + x
+        for y in 0..<PH {
+            for x in 0..<PW {
+                let i = y * PW + x
                 let o = owner[i]
                 guard o >= 0 else { continue }
                 let part = scene.parts[o]
                 let ramp = rampFor(part.mat, x, y, faceSplit)
                 var tone = Int(floor(light[i] * 3.4 - 0.3 + bayer(x, y))) + part.bias
                 if part.mat == .coat || part.mat == .tail || part.mat == .face {
-                    let s = hash(x, y / 2 + (x & 1), 11)
-                    if s < 0.1 { tone -= 1 } else if s > 0.94 { tone += 1 }
+                    let s = hash(x, y / 3 + (x % 3), 11)
+                    if s < 0.07 { tone -= 1 } else if s > 0.95 { tone += 1 }
                 }
                 // Trait de séparation devant une pièce d'un autre groupe
                 if part.separate {
                     for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
                         let nx = x + dx, ny = y + dy
-                        guard nx >= 0, ny >= 0, nx < W, ny < H else { continue }
-                        let no = owner[ny * W + nx]
+                        guard nx >= 0, ny >= 0, nx < PW, ny < PH else { continue }
+                        let no = owner[ny * PW + nx]
                         if no >= 0, no < o, scene.parts[no].group != part.group { tone -= 2; break }
                     }
                 }
@@ -374,9 +379,11 @@ enum CatRenderer {
 
         // Ombre portée au sol
         if let sh = scene.shadow {
-            for x in 0..<W where owner[x] < 0 {
-                let d = abs(Double(x) + 0.5 - sh.x) / sh.rx
-                if d < 1 { color[x] = 0x000000; alpha[x] = d < 0.6 ? 70 : 40 }
+            for row in 0..<K {
+                for x in 0..<PW where owner[row * PW + x] < 0 {
+                    let d = abs((Double(x) + 0.5) / Kd - sh.x) / sh.rx
+                    if d < 1 { color[row * PW + x] = 0x000000; alpha[row * PW + x] = d < 0.6 ? 70 : 40 }
+                }
             }
         }
 
@@ -384,58 +391,65 @@ enum CatRenderer {
         return makeImage(color, alpha)
     }
 
+    // Motifs des yeux (k contour, g reflet, a ambre, A ambre foncé, P pupille, . rien)
+    static let eyeNear = [".kkkk.", "kgaPak", "kaaPak", "kAaPAk", "kAAPAk", ".kkkk."]
+    static let eyeFar = [".kk.", "kaPk", "kaPk", "kAPk", "kAPk", ".kk."]
+    static let eyeClosed = ["k....k", ".kkkk."]
+    static let eyeClosedFar = ["k..k", ".kk."]
+
     private static func drawFace(_ f: Face, _ color: inout [UInt32], _ alpha: inout [UInt8]) {
-        let cy = f.c.y
-        func put(_ x: Int, _ dy: Double, _ c: UInt32, _ a: UInt8 = 255) {
-            let y = Int(floor(cy + (f.upsideDown ? -dy : dy)))
-            guard x >= 0, y >= 0, x < W, y < H else { return }
+        let C = V(f.c.x * Kd, f.c.y * Kd)
+        let cx = Int(C.x.rounded()), cy = Int(C.y.rounded())
+        func put(_ x: Int, _ dy: Int, _ c: UInt32, _ a: UInt8 = 255) {
+            let y = cy + (f.upsideDown ? -dy : dy)
+            guard x >= 0, y >= 0, x < PW, y < PH else { return }
             // Les moustaches ne se dessinent que dans le vide, autour de la tête.
-            if c == whisker && alpha[y * W + x] > 80 { return }
-            color[y * W + x] = c; alpha[y * W + x] = a
+            if c == whisker && alpha[y * PW + x] > 80 { return }
+            color[y * PW + x] = c; alpha[y * PW + x] = a
         }
-        /// Œil arrondi cerclé de noir : ambre, pupille fendue, petit reflet.
-        /// width 4 = œil proche / de face, width 3 = œil du fond en 3/4.
-        func eye(_ x0: Int, width: Int) {
-            if f.closed {
-                put(x0, 0.5, outline); put(x0 + 1, -0.5, outline); put(x0 + 2, -0.5, outline)
-                if width == 4 { put(x0 + 3, 0.5, outline) }
-                return
-            }
-            if width == 4 {
-                put(x0 + 1, 1.5, outline); put(x0 + 2, 1.5, outline)
-                put(x0, 0.5, outline); put(x0 + 1, 0.5, glint); put(x0 + 2, 0.5, outline); put(x0 + 3, 0.5, outline)
-                put(x0, -0.5, outline); put(x0 + 1, -0.5, amber); put(x0 + 2, -0.5, outline); put(x0 + 3, -0.5, amberDark)
-                put(x0 + 1, -1.5, outline); put(x0 + 2, -1.5, outline); put(x0 + 3, -1.5, outline)
-            } else {
-                put(x0, 1.5, outline); put(x0 + 1, 1.5, outline)
-                put(x0, 0.5, amber); put(x0 + 1, 0.5, outline)
-                put(x0, -0.5, amberDark); put(x0 + 1, -0.5, outline)
-                put(x0, -1.5, outline); put(x0 + 1, -1.5, outline)
+        func stamp(_ rows: [String], x0: Int, top: Int) {
+            for (r, row) in rows.enumerated() {
+                for (i, ch) in row.enumerated() {
+                    let c: UInt32
+                    switch ch {
+                    case "k", "P": c = outline
+                    case "g": c = glint
+                    case "a": c = amber
+                    case "A": c = amberDark
+                    case "p": c = pink[2]
+                    case "q": c = pink[1]
+                    default: continue
+                    }
+                    put(x0 + i, top - r, c)
+                }
             }
         }
-        let cx = f.c.x
+        func eye(_ x0: Int, near: Bool) {
+            if f.closed { stamp(near ? eyeClosed : eyeClosedFar, x0: x0, top: 0) }
+            else { stamp(near ? eyeNear : eyeFar, x0: x0, top: 3) }
+        }
+        func whiskers(from x0: Int, dir: Int, dy0: Int, slopes: [Double], length: Int) {
+            for (k, slope) in slopes.enumerated() {
+                for j in 1...length {
+                    let fade = UInt8(max(60, 190 - j * 18))
+                    put(x0 + dir * j, dy0 - k * 2 + Int((Double(j) * slope).rounded()), whisker, fade)
+                }
+            }
+        }
         if f.front {
-            eye(Int(floor(cx - 5.5)), width: 4)
-            eye(Int(floor(cx + 1.5)), width: 4)
-            put(Int(floor(cx - 1)), -2.2, pink[2]); put(Int(floor(cx)), -2.2, pink[1])
-            put(Int(floor(cx - 1)), -3.2, outline); put(Int(floor(cx)), -3.2, outline)
-            for (k, slope) in [(0, -0.3), (1, 0.0), (2, 0.3)] {
-                for j in 1...4 {
-                    put(Int(floor(cx - 4)) - j, -3.5 - Double(k) * 0.9 + Double(j) * slope, whisker, 210)
-                    put(Int(floor(cx + 3)) + j, -3.5 - Double(k) * 0.9 + Double(j) * slope, whisker, 210)
-                }
-            }
+            eye(cx - 9, near: true)
+            eye(cx + 3, near: true)
+            stamp(["qppq", ".qq."], x0: cx - 2, top: -4)
+            stamp(["k..k", ".kk."], x0: cx - 2, top: -6)
+            whiskers(from: cx - 9, dir: -1, dy0: -6, slopes: [-0.35, 0, 0.3], length: 6)
+            whiskers(from: cx + 8, dir: 1, dy0: -6, slopes: [-0.35, 0, 0.3], length: 6)
         } else {
-            eye(Int(floor(cx - 2.5)), width: 3)
-            eye(Int(floor(cx + 2)), width: 4)
-            let nx = Int(floor(cx + f.rx - 1.6))
-            put(nx, -1.6, pink[2]); put(nx + 1, -1.6, pink[1])
-            put(nx, -2.6, outline)
-            for (k, slope) in [(0, -0.25), (1, 0.05), (2, 0.35)] {
-                for j in 1...5 {
-                    put(nx + 1 + j, -2.8 - Double(k) * 0.9 + Double(j) * slope, whisker, 210)
-                }
-            }
+            eye(cx - 6, near: false)
+            eye(cx + 3, near: true)
+            let nx = Int((C.x + f.rx * Kd - 3.5).rounded())
+            stamp(["pq", "qq"], x0: nx, top: -3)
+            stamp(["k."], x0: nx - 1, top: -5)
+            whiskers(from: nx + 1, dir: 1, dy0: -6, slopes: [-0.3, 0.05], length: 6)
         }
     }
 
@@ -450,7 +464,7 @@ enum CatRenderer {
             let u = qx / rx, v = qy / ry
             let d = (u * u + v * v).squareRoot()
             let ang = atan2(v, u)
-            let tuft = (vnoise(ang * 2.2 + 20, Double(x & 0) + 3, 5) - 0.5) * 2 * p.fluff + (hash(x, y, 7) - 0.5) * p.fluff * 0.8
+            let tuft = (vnoise(ang * 3.0 + 20, 3, 5) - 0.5) * 2.4 * p.fluff + (hash(x / K, y / K, 7) - 0.5) * p.fluff * 0.35
             guard d < 1 + tuft else { return nil }
             let dd = min(d, 1)
             let nz = (1 - dd * dd).squareRoot()
@@ -464,7 +478,7 @@ enum CatRenderer {
             let r = ra + (rb - ra) * t
             let ox = px - cp.x, oy = py - cp.y
             let dist = (ox * ox + oy * oy).squareRoot()
-            let tuft = (hash(x, y, 9) - 0.5) * 2 * p.fluff
+            let tuft = (hash(x / K, y / K, 9) - 0.5) * 1.4 * p.fluff
             guard dist < r * (1 + tuft) else { return nil }
             let s = min(1, dist / r)
             let nx = dist > 0 ? ox / dist * s : 0, ny = dist > 0 ? oy / dist * s : 0
@@ -489,26 +503,29 @@ enum CatRenderer {
         case let .capsule(a, b, ra, rb): add(a, ra * 1.5); add(b, rb * 1.5)
         case let .poly(pts): pts.forEach { add($0, 0) }
         }
-        return (max(0, Int(floor(minX))), max(0, Int(floor(minY))), min(W - 1, Int(ceil(maxX))), min(H - 1, Int(ceil(maxY))))
+        return (max(0, Int(floor(minX * Kd))), max(0, Int(floor(minY * Kd))), min(PW - 1, Int(ceil(maxX * Kd))), min(PH - 1, Int(ceil(maxY * Kd))))
     }
 
     private static func rampFor(_ m: Mat, _ x: Int, _ y: Int, _ split: Double) -> [UInt32] {
         switch m {
         case .coat: return tortie(x, y)
-        case .tail: return fbm(Double(x) + 40, Double(y)) > 0.72 ? brown : grey
-        case .cream: return fbm(Double(x) + 80, Double(y)) > 0.8 ? ginger : cream
+        case .tail: return fbm(Double(x) / Kd + 40, Double(y) / Kd) > 0.72 ? brown : grey
+        case .cream: return fbm(Double(x) / Kd + 80, Double(y) / Kd) > 0.8 ? ginger : cream
         case .pink: return pink
         case .black: return black
         case .face:
-            let fx = Double(x) + 0.5
-            if abs(fx - split) < 1.0 { return black }       // la liste noire au milieu du visage
-            if fx < split { return fbm(Double(x), Double(y) + 50) > 0.7 ? brown : black }
-            return fbm(Double(x), Double(y) + 50) > 0.72 ? brown : (fbm(Double(x) + 9, Double(y)) > 0.5 ? orange : ginger)
+            let fx = (Double(x) + 0.5) / Kd
+            let ax = Double(x) / Kd, ay = Double(y) / Kd
+            // Frontière irrégulière entre le côté noir et le côté roux, liste noire au milieu
+            let jitter = (vnoise(0, ay * 0.6, 13) - 0.5) * 1.6
+            if abs(fx - split - jitter) < 0.9 { return black }
+            if fx < split + jitter { return fbm(ax, ay + 50) > 0.66 ? (fbm(ax + 3, ay) > 0.55 ? orange : brown) : black }
+            return fbm(ax, ay + 50) > 0.72 ? brown : (fbm(ax + 9, ay) > 0.5 ? orange : ginger)
         }
     }
 
     private static func tortie(_ x: Int, _ y: Int) -> [UInt32] {
-        let n = fbm(Double(x), Double(y))
+        let n = fbm(Double(x) / Kd, Double(y) / Kd)
         if n < 0.36 { return black }
         if n < 0.49 { return brown }
         if n < 0.76 { return orange }
@@ -546,11 +563,11 @@ enum CatRenderer {
     }
 
     private static func makeImage(_ color: [UInt32], _ alpha: [UInt8]) -> CGImage {
-        var bytes = [UInt8](repeating: 0, count: W * H * 4)
-        for y in 0..<H {
-            for x in 0..<W {
-                let src = y * W + x
-                let dst = ((H - 1 - y) * W + x) * 4
+        var bytes = [UInt8](repeating: 0, count: PW * PH * 4)
+        for y in 0..<PH {
+            for x in 0..<PW {
+                let src = y * PW + x
+                let dst = ((PH - 1 - y) * PW + x) * 4
                 let a = alpha[src]
                 guard a > 0 else { continue }
                 let c = color[src]
@@ -561,7 +578,7 @@ enum CatRenderer {
                 bytes[dst + 3] = a
             }
         }
-        let ctx = CGContext(data: &bytes, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W * 4,
+        let ctx = CGContext(data: &bytes, width: PW, height: PH, bitsPerComponent: 8, bytesPerRow: PW * 4,
                             space: CGColorSpace(name: CGColorSpace.sRGB)!,
                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         return ctx.makeImage()!
@@ -570,22 +587,22 @@ enum CatRenderer {
     // MARK: - Pelote de laine
 
     static func yarnImage() -> CGImage {
-        let size = 11
+        let size = 11 * K
         let red: [UInt32] = [0x1C3466, 0x2C55A3, 0x4A7FD0, 0x8DB5EE] // pelote bleue
         var bytes = [UInt8](repeating: 0, count: size * size * 4)
         let L = normalize(-0.45, 0.62, 0.64)
         for y in 0..<size {
             for x in 0..<size {
-                let u = (Double(x) + 0.5 - 5.5) / 5, v = (Double(y) + 0.5 - 5.5) / 5
+                let u = (Double(x) + 0.5 - 5.5 * Kd) / (5 * Kd), v = (Double(y) + 0.5 - 5.5 * Kd) / (5 * Kd)
                 let d = (u * u + v * v).squareRoot()
                 guard d <= 1 else { continue }
                 let nz = (1 - d * d).squareRoot()
                 let l = max(0, -u * L.0 - v * L.1 + nz * L.2) // v inversé : y du haut vers le bas
                 var tone = Int(floor(l * 3.4 - 0.3 + bayer(x, y)))
-                if (x + y) % 3 == 0 { tone -= 1 }               // brins enroulés
-                if (x - y + 20) % 5 == 0 { tone -= 1 }
+                if (x + y) % (3 * K) < K { tone -= 1 }               // brins enroulés
+                if (x - y + 40) % (5 * K) == 0 { tone -= 1 }
                 tone = min(3, max(0, tone))
-                let c = d > 0.86 ? outline : red[tone]
+                let c = d > 0.92 ? outline : red[tone]
                 let i = (y * size + x) * 4
                 bytes[i] = UInt8((c >> 16) & 0xFF); bytes[i + 1] = UInt8((c >> 8) & 0xFF); bytes[i + 2] = UInt8(c & 0xFF); bytes[i + 3] = 255
             }

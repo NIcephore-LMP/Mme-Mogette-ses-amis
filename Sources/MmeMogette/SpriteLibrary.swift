@@ -54,7 +54,7 @@ final class SpriteLibrary {
     }
 
     /// Planche de contrôle : toutes les images agrandies, une animation par ligne.
-    func contactSheet(zoom: Int = 6) -> CGImage {
+    func contactSheet(zoom: Int = 3) -> CGImage {
         let rows = Anim.allCases.map { frames[$0] ?? [] }
         let cellW = (rows.flatMap { $0 }.map(\.width).max() ?? 24) * zoom + 16
         let cellH = (rows.flatMap { $0 }.map(\.height).max() ?? 16) * zoom + 16
