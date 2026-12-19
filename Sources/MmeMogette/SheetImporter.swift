@@ -108,6 +108,10 @@ enum SheetImporter {
             if x > 0 { stack.append(j - 1) }; if x < w - 1 { stack.append(j + 1) }
             if y > 0 { stack.append(j - w) }; if y < h - 1 { stack.append(j + w) }
         }
+        // Trous de fond enfermés (entre les pattes) : pixels quasi identiques au fond.
+        for j in 0..<(w * h) where !seen[j] && dist(j * 4) < 24 {
+            seen[j] = true; let i = j * 4; p[i] = 0; p[i+1] = 0; p[i+2] = 0; p[i+3] = 0
+        }
         // Adoucit le liseré : pixels opaques voisins du fond et encore clairs → semi-transparents.
         var q = p
         for y in 1..<(h - 1) { for x in 1..<(w - 1) {
