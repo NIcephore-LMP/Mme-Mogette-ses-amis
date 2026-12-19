@@ -1,7 +1,7 @@
 import AppKit
 
 enum Anim: String, CaseIterable {
-    case sit, blink, walk, run, stretch, sleep, rear, back
+    case sit, blink, walk, run, stretch, sleep, rear, back, lick, crouch
 }
 
 /// Charge les images de chaque animation.
@@ -27,6 +27,7 @@ final class SpriteLibrary {
             else { frames[anim] = CatRenderer.frames(anim) }
         }
         isCustom = custom
+        if custom { SpriteFX.enrich(&frames) }
         // Toutes les images partagent la même toile : sa largeur donne la résolution.
         unitPixels = max(1, (frames[.sit]?.first?.width ?? CatRenderer.PW) / CatRenderer.W)
         yarn = CatRenderer.yarnImage()

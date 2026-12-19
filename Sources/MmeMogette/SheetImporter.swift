@@ -4,7 +4,7 @@ import AppKit
 /// Usage : `MmeMogette --import-sheet planche.png [dossier] [--grid 4x4] [--map walk:0-3,run:4-7,...]`
 enum SheetImporter {
     /// Correspondance par défaut avec le prompt fourni (4×4, lecture ligne par ligne).
-    static let defaultMap = "walk:0-3,run:4-7,sit:8,blink:9,stretch:10,sleep:11,rear:12,back:13"
+    static let defaultMap = "walk:0-3,run:4-7,sit:8,blink:9,stretch:10,sleep:11,rear:12,back:13,lick:14,crouch:15"
     /// Résolution de sortie : pixels par unité d'art.
     static let unit = 6
 
@@ -70,12 +70,26 @@ enum SheetImporter {
                                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
                 c2.interpolationQuality = .high
                 let dw = bw * fit, dh = bh * fit
-                c2.draw(crop, in: CGRect(x: (Double(canvasW) - dw) / 2, y: Double(unit) * 0.5, width: dw, height: dh))
+                // Centrage sur le corps (centre de masse de la moitié haute), pas sur la boîte :
+                // les pattes qui avancent ne font plus glisser le chat d'une image à l'autre.
+                let cx = upperCentroidX(cell) - Double(cell.box.x0)
+                c2.draw(crop, in: CGRect(x: Double(canvasW) / 2 - cx * fit, y: Double(unit) * 0.5, width: dw, height: dh))
                 PixelArt.writePNG(c2.makeImage()!, to: out.appendingPathComponent("\(anim)_\(n).png"))
             }
             print("  \(anim) : \(indices.count) image(s)")
         }
         print("Sprites écrits dans \(out.path)")
+    }
+
+    static func upperCentroidX(_ c: Cell) -> Double {
+        let (x0, y0, x1, y1) = c.box
+        let yEnd = y0 + (y1 - y0) * 55 / 100
+        var sum = 0.0, n = 0.0
+        for y in y0..<max(y0 + 1, yEnd) { for x in x0..<x1 {
+            let a = Double(c.pixels[(y * c.w + x) * 4 + 3]) / 255
+            sum += Double(x) * a; n += a
+        }}
+        return n > 0 ? sum / n : Double(x0 + x1) / 2
     }
 
     static func parse(_ map: String) -> [(String, [Int])] {

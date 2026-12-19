@@ -82,6 +82,8 @@ enum CatRenderer {
         case .sleep: return (0..<6).map { render(sleep(breath: sin(Double($0) / 6 * 2 * .pi))) }
         case .rear: return (0..<4).map { render(rear(Double($0) / 4)) }
         case .back: return (0..<4).map { render(onBack(Double($0) / 4)) }
+        case .lick: return [render(sit(tail: 0, closed: true)), render(sit(tail: 0, closed: false))]
+        case .crouch: return [render(quadruped(bow(0.35)))]
         }
     }
 

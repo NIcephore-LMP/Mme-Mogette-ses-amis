@@ -2,7 +2,7 @@ import AppKit
 import QuartzCore
 
 enum CatState {
-    case sitting, walking, stretching, sleeping, chasing, petted, rearing, lounging
+    case sitting, walking, stretching, sleeping, chasing, petted, rearing, lounging, grooming
 }
 
 /// Petite particule qui flotte (cœur, Z de sommeil).
@@ -41,6 +41,7 @@ final class CatController {
     private var awakeFor: TimeInterval = 0
 
     private var yarn: YarnToy?
+    private var crouch: TimeInterval = 0 // temps restant accroupie avant de bondir
     private var floaters: [Floater] = []
 
     // Vitesses en pixels d'art par seconde
@@ -80,6 +81,7 @@ final class CatController {
     func stroll() { enter(.walking) }
     func rearUp() { enter(.rearing) }
     func rollOver() { enter(.lounging) }
+    func groom() { enter(.grooming) }
 
     func pet() {
         spawnFloater(sprites.heart, rising: true)
@@ -117,7 +119,9 @@ final class CatController {
             facingRight = targetX > x
             stateDuration = .infinity
         case .stretching:
-            stateDuration = 2.2
+            stateDuration = sprites.isCustom ? 3.4 : 2.2
+        case .grooming:
+            stateDuration = .random(in: 3...6)
         case .sleeping:
             stateDuration = .random(in: 25...70)
             zCountdown = 1
@@ -150,6 +154,7 @@ final class CatController {
         case ..<0.73: enter(.sleeping)
         case ..<0.79: enter(.rearing)
         case ..<0.85: enter(.lounging)
+        case ..<0.92: enter(.grooming)
         default: enter(.sitting)
         }
     }
@@ -176,7 +181,7 @@ final class CatController {
             if stateElapsed > stateDuration { afterStretch = .sitting; enter(.stretching) }
         case .chasing:
             tickChase(dt)
-        case .petted, .rearing:
+        case .petted, .rearing, .grooming:
             if stateElapsed > stateDuration { enter(.sitting) }
         case .lounging:
             if stateElapsed > stateDuration { afterStretch = .sitting; enter(.stretching) }
@@ -209,8 +214,12 @@ final class CatController {
             facingRight = dx > 0
             let step = runSpeed * scale * CGFloat(dt)
             x += dx > 0 ? min(step, dx - reach) : max(-step, dx + reach)
-        } else if hop == 0 {
+        } else if hop == 0 && crouch <= 0 {
             facingRight = dx > 0
+            crouch = 0.55                       // se ramasse, dandine… puis bondit
+        } else if crouch > 0 {
+            crouch -= dt
+            if crouch > 0 { return }
             hopVelocity = 85 * scale
             hop = 0.01
             yarn.flee(from: x)
@@ -257,7 +266,8 @@ final class CatController {
         switch state {
         case .sitting: return blinking > 0 ? sprites.frame(.blink, 0) : sprites.frame(.sit, Int(animClock / 0.22))
         case .petted: return sprites.frame(.blink, 0)
-        case .walking: return sprites.frame(.walk, Int(animClock / 0.11))
+        case .walking: return sprites.frame(.walk, Int(animClock / (sprites.isCustom ? 0.16 : 0.11)))
+        case .grooming: return sprites.frame(.lick, Int(animClock / 0.16))
         case .stretching:
             let n = sprites.count(.stretch)
             return sprites.frame(.stretch, min(n - 1, Int(stateElapsed / stateDuration * Double(n))))
@@ -265,9 +275,10 @@ final class CatController {
         case .rearing: return sprites.frame(.rear, Int(animClock / 0.35))
         case .lounging: return sprites.frame(.back, Int(animClock / 0.3))
         case .chasing:
-            if hop > 0 { return sprites.frame(.run, 2) }
+            if hop > 0 { return sprites.frame(.run, sprites.isCustom ? 0 : 2) }
+            if crouch > 0 { return sprites.frame(.crouch, Int(animClock / 0.09)) }
             if let yarn, abs(yarn.x - x) <= 26 * scale + 1 { return sprites.frame(.sit, Int(animClock / 0.22)) }
-            return sprites.frame(.run, Int(animClock / 0.07))
+            return sprites.frame(.run, Int(animClock / (sprites.isCustom ? 0.09 : 0.07)))
         }
     }
 

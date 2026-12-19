@@ -137,6 +137,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Se promener", #selector(menuWalk)))
         menu.addItem(item("Se mettre debout", #selector(menuRear)))
         menu.addItem(item("Se rouler sur le dos", #selector(menuBack)))
+        menu.addItem(item("Faire sa toilette", #selector(menuLick)))
         menu.addItem(.separator())
 
         let sizeMenu = NSMenu()
@@ -163,6 +164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func menuWalk() { cat.stroll() }
     @objc private func menuRear() { cat.rearUp() }
     @objc private func menuBack() { cat.rollOver() }
+    @objc private func menuLick() { cat.groom() }
 
     @objc private func menuSize(_ sender: NSMenuItem) {
         sizeFactor = [0.75, 1.0, 1.4][sender.tag]
