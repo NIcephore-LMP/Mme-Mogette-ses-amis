@@ -216,19 +216,6 @@ enum CatArt {
         return f
     }
 
-    static func frames(_ anim: Anim) -> [[String]] {
-        let top = head + body
-        switch anim {
-        case .sit: return [sit, sitBlink]
-        case .walk: return [top + legsStand, top + legsWalkA, top + legsStand, top + legsWalkB]
-        case .run: return [top + legsRunA, top + legsRunB]
-        case .stretch: return [stretch]
-        case .sleep: return [sleep]
-        case .rear: return [rear, rearWave]
-        case .back: return [onBack, onBackWiggle]
-        }
-    }
-
     // MARK: Accessoires
 
     static let yarn: [String] = [

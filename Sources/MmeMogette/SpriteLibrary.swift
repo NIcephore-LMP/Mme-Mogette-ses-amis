@@ -1,7 +1,7 @@
 import AppKit
 
 enum Anim: String, CaseIterable {
-    case sit, walk, run, stretch, sleep, rear, back
+    case sit, blink, walk, run, stretch, sleep, rear, back
 }
 
 /// Charge les images de chaque animation.
@@ -18,12 +18,12 @@ final class SpriteLibrary {
 
     init(palette: PixelPalette = .mogette) {
         for anim in Anim.allCases {
-            frames[anim] = Self.loadCustom(anim) ?? CatArt.frames(anim).map { PixelArt.image($0, palette: palette) }
+            frames[anim] = Self.loadCustom(anim) ?? CatRenderer.frames(anim)
         }
-        yarn = PixelArt.image(CatArt.yarn, palette: palette)
+        yarn = CatRenderer.yarnImage()
         heart = PixelArt.image(CatArt.heart, palette: palette)
         zee = PixelArt.image(CatArt.zee, palette: palette)
-        artHeight = frames[.sit]?.first?.height ?? 16
+        artHeight = CatRenderer.artHeight
     }
 
     func frame(_ anim: Anim, _ index: Int) -> CGImage {
@@ -54,7 +54,7 @@ final class SpriteLibrary {
     }
 
     /// Planche de contrôle : toutes les images agrandies, une animation par ligne.
-    func contactSheet(zoom: Int = 8) -> CGImage {
+    func contactSheet(zoom: Int = 6) -> CGImage {
         let rows = Anim.allCases.map { frames[$0] ?? [] }
         let cellW = (rows.flatMap { $0 }.map(\.width).max() ?? 24) * zoom + 16
         let cellH = (rows.flatMap { $0 }.map(\.height).max() ?? 16) * zoom + 16

@@ -32,7 +32,7 @@ final class YarnToy {
 
     func flee(from catX: CGFloat) {
         let dir: CGFloat = x >= catX ? 1 : -1
-        vx = dir * CGFloat.random(in: 80...120) * scale
+        vx = dir * CGFloat.random(in: 160...240) * scale
         changeIn = .random(in: 0.5...1.0)
     }
 
@@ -51,7 +51,7 @@ final class YarnToy {
         if !isLeaving && changeIn <= 0 {
             // Change d'avis : avance, recule ou s'arrête, comme tirée par une main invisible.
             let r = Double.random(in: 0..<1)
-            let speed = CGFloat.random(in: 25...85) * scale
+            let speed = CGFloat.random(in: 50...170) * scale
             vx = r < 0.2 ? 0 : (r < 0.6 ? speed : -speed)
             changeIn = .random(in: 0.5...1.6)
         }
@@ -67,7 +67,7 @@ final class YarnToy {
     }
 
     private func render() {
-        let w = CGFloat(8) * scale * 0.75
+        let w = CGFloat(11) * scale
         let moving = abs(vx) > 1
         let bounce = moving ? abs(sin(clock * 9)) * scale * 1.5 : 0
         CATransaction.begin(); CATransaction.setDisableActions(true)
@@ -84,7 +84,7 @@ final class YarnToy {
         let segments = 14
         for i in 1...segments {
             let t = CGFloat(i) / CGFloat(segments)
-            let px = startX + back * t * 40 * scale
+            let px = startX + back * t * 70 * scale
             let py = scale * 0.5 + abs(sin(t * 7 + CGFloat(clock) * 6)) * scale * 1.5 * (1 - t * 0.5)
             path.addLine(to: CGPoint(x: px, y: py))
         }

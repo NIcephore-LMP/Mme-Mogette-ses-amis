@@ -44,8 +44,8 @@ final class CatController {
     private var floaters: [Floater] = []
 
     // Vitesses en pixels d'art par seconde
-    private let walkSpeed: CGFloat = 16
-    private let runSpeed: CGFloat = 70
+    private let walkSpeed: CGFloat = 30
+    private let runSpeed: CGFloat = 130
 
     init(root: CALayer, sprites: SpriteLibrary) {
         self.root = root
@@ -108,7 +108,7 @@ final class CatController {
         case .walking:
             let span = walkRange.upperBound - walkRange.lowerBound
             var t = CGFloat.random(in: walkRange)
-            if abs(t - x) < min(60 * scale, span / 3) { // éviter les micro-promenades
+            if abs(t - x) < min(110 * scale, span / 3) { // éviter les micro-promenades
                 t = x < walkRange.lowerBound + span / 2 ? walkRange.upperBound - CGFloat.random(in: 0...span / 4)
                                                        : walkRange.lowerBound + CGFloat.random(in: 0...span / 4)
             }
@@ -125,8 +125,8 @@ final class CatController {
             if yarn == nil || yarn?.isLeaving == true {
                 yarn?.remove()
                 let dir: CGFloat = facingRight ? 1 : -1
-                var start = x + dir * 90 * scale
-                if !walkRange.contains(start) { start = x - dir * 90 * scale }
+                var start = x + dir * 160 * scale
+                if !walkRange.contains(start) { start = x - dir * 160 * scale }
                 start = min(max(start, walkRange.lowerBound), walkRange.upperBound)
                 yarn = YarnToy(root: root, image: sprites.yarn, scale: scale, x: start)
             }
@@ -183,7 +183,7 @@ final class CatController {
 
         // Saut (bond sur la pelote)
         if hop > 0 || hopVelocity > 0 {
-            hopVelocity -= 900 * scale / 4 * CGFloat(dt)
+            hopVelocity -= 600 * scale * CGFloat(dt)
             hop += hopVelocity * CGFloat(dt)
             if hop <= 0 { hop = 0; hopVelocity = 0 }
         }
@@ -203,14 +203,14 @@ final class CatController {
         guard let yarn else { enter(.sitting); return }
         if stateElapsed > stateDuration { enter(.sitting); return }
         let dx = yarn.x - x
-        let reach = 14 * scale
+        let reach = 26 * scale
         if abs(dx) > reach {
             facingRight = dx > 0
             let step = runSpeed * scale * CGFloat(dt)
             x += dx > 0 ? min(step, dx - reach) : max(-step, dx + reach)
         } else if hop == 0 {
             facingRight = dx > 0
-            hopVelocity = 160 * scale / 4
+            hopVelocity = 85 * scale
             hop = 0.01
             yarn.flee(from: x)
         }
@@ -223,7 +223,7 @@ final class CatController {
         let l = CALayer()
         l.contents = image
         l.magnificationFilter = .nearest
-        let s = scale * 0.75
+        let s = scale * 1.4
         l.bounds = CGRect(x: 0, y: 0, width: CGFloat(image.width) * s, height: CGFloat(image.height) * s)
         let headX = x + (facingRight ? 1 : -1) * CGFloat(sprites.frame(.sit, 0).width) * scale * 0.3
         l.position = CGPoint(x: headX, y: CGFloat(sprites.artHeight) * scale + hop)
@@ -254,17 +254,19 @@ final class CatController {
 
     private func currentFrame() -> CGImage {
         switch state {
-        case .sitting: return sprites.frame(.sit, blinking > 0 ? 1 : 0)
-        case .petted: return sprites.frame(.sit, 1)
-        case .walking: return sprites.frame(.walk, Int(animClock / 0.16))
-        case .stretching: return sprites.frame(.stretch, Int(animClock / 0.3))
-        case .sleeping: return sprites.frame(.sleep, Int(animClock / 0.8))
+        case .sitting: return blinking > 0 ? sprites.frame(.blink, 0) : sprites.frame(.sit, Int(animClock / 0.22))
+        case .petted: return sprites.frame(.blink, 0)
+        case .walking: return sprites.frame(.walk, Int(animClock / 0.11))
+        case .stretching:
+            let n = sprites.count(.stretch)
+            return sprites.frame(.stretch, min(n - 1, Int(stateElapsed / stateDuration * Double(n))))
+        case .sleeping: return sprites.frame(.sleep, Int(animClock / 0.45))
         case .rearing: return sprites.frame(.rear, Int(animClock / 0.35))
-        case .lounging: return sprites.frame(.back, Int(animClock / 0.5))
+        case .lounging: return sprites.frame(.back, Int(animClock / 0.3))
         case .chasing:
-            if hop > 0 { return sprites.frame(.run, 0) }
-            if let yarn, abs(yarn.x - x) <= 14 * scale + 1 { return sprites.frame(.sit, 0) }
-            return sprites.frame(.run, Int(animClock / 0.09))
+            if hop > 0 { return sprites.frame(.run, 2) }
+            if let yarn, abs(yarn.x - x) <= 26 * scale + 1 { return sprites.frame(.sit, Int(animClock / 0.22)) }
+            return sprites.frame(.run, Int(animClock / 0.07))
         }
     }
 
@@ -274,8 +276,7 @@ final class CatController {
         cat.contents = img
         cat.bounds = CGRect(x: 0, y: 0, width: CGFloat(img.width) * scale, height: CGFloat(img.height) * scale)
         cat.position = CGPoint(x: x.rounded(), y: hop.rounded())
-        let breath: CGFloat = state == .sleeping ? 1 + 0.04 * CGFloat(sin(animClock * 2.2)) : 1
-        cat.transform = CATransform3DMakeScale(facingRight ? 1 : -1, breath, 1)
+        cat.transform = CATransform3DMakeScale(facingRight ? 1 : -1, 1, 1)
         CATransaction.commit()
     }
 }
