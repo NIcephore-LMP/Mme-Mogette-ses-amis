@@ -86,6 +86,12 @@ struct CompanionAppearance {
             if !upside {
                 // Oreilles : tout ce qui dépasse au-dessus de la base est échantillonné plus haut → oreilles réduites.
                 if sy < earBase { sy = earBase - (earBase - sy) * (1 + 0.75 * inHead) }
+                // Face large : de face, les joues s'élargissent sous les yeux (les yeux ne bougent pas).
+                if !profile {
+                    let widen = 0.32 * SpriteFX.smooth(ey + 3, ey + 16, sy) * (1 - SpriteFX.smooth(ey + 30, ey + 42, sy))
+                    let reach = 1 - SpriteFX.smooth(halfW * 1.1, halfW * 1.6, dxh)
+                    sx = cx + (sx - cx) / (1 + widen * reach)
+                }
                 // Nez court : en profil, le museau est ramené vers l'œil.
                 if profile && sx > ex + 3 {
                     let band = 1 - SpriteFX.smooth(14, 26, abs(sy - (ey + 6)))
@@ -191,7 +197,7 @@ struct CompanionAppearance {
                 }
             }
             var nearEye = false
-            for e in eyes {
+            for e in eyes where !face.closed {
                 let dx = (Double(x) - e.x) / 10, dy = (Double(y) - e.y) / 9.5
                 if dx * dx + dy * dy <= 1 { nearEye = true }
             }
@@ -200,7 +206,14 @@ struct CompanionAppearance {
                 let dx = (Double(x) - face.nose.x) / 11, dy = (Double(y) - face.nose.y - 3) / 10
                 return dx * dx + dy * dy
             }()
-            if nd <= 1 && !nearEye && lum < 85 {
+            var nearClosed = false
+            for e in eyes where face.closed {
+                let dx = (Double(x) - e.x) / 10, dy = (Double(y) - e.y) / 6
+                if dx * dx + dy * dy <= 1 { nearClosed = true }
+            }
+            if nearClosed && lum < 70 {
+                color = RGB(110, 72, 60)                      // paupières fermées
+            } else if nd <= 1 && !nearEye && lum < 85 {
                 color = nd < 0.12 ? RGB(196, 120, 112) : RGB(112, 74, 62)   // truffe rosée, bouche brune
             } else if nearEye && !eye[j] && lum < 70 {
                 color = RGB(52, 40, 38)                       // contour de l'œil, bien net
@@ -231,6 +244,72 @@ struct CompanionAppearance {
             for k in 0..<3 { out.p[i + k] = UInt8(min(255, max(0, color[k] * a)).rounded()) }
             out.p[i + 3] = UInt8(min(255, a * 255).rounded())
         }}
+        if landmarks && !upsideFace(anim) && anim != .lick { paintFace(&out, face: face, eyes: eyes) }
         return out.image()
+    }
+
+    private func upsideFace(_ anim: Anim) -> Bool { anim == .back }
+
+    /// Traits de M.Maurice peints par-dessus : petit nez rose haut placé, plis du nez, bouche boudeuse.
+    private func paintFace(_ b: inout SpriteFX.Bitmap, face: Face, eyes: [CGPoint]) {
+        let w = b.w, h = b.h
+        func put(_ x: Int, _ y: Int, _ c: RGB, _ k: Double = 1, force: Bool = false) {
+            guard x >= 0, y >= 0, x < w, y < h else { return }
+            let i = (y * w + x) * 4
+            if force { b.p[i] = UInt8(c.x); b.p[i + 1] = UInt8(c.y); b.p[i + 2] = UInt8(c.z); b.p[i + 3] = 255; return }
+            let a = Double(b.p[i + 3]) / 255
+            guard a > 0.5 else { return }
+            for n in 0..<3 {
+                let old = Double(b.p[i + n]) / a
+                b.p[i + n] = UInt8(min(255, max(0, (old + (c[n] - old) * k) * a)).rounded())
+            }
+        }
+        func line(_ x0: Double, _ y0: Double, _ x1: Double, _ y1: Double, _ c: RGB, _ k: Double = 1) {
+            let n = Int(max(abs(x1 - x0), abs(y1 - y0)) * 2) + 1
+            for t in 0...n {
+                let f = Double(t) / Double(n)
+                put(Int((x0 + (x1 - x0) * f).rounded(.down)), Int((y0 + (y1 - y0) * f).rounded(.down)), c, k)
+            }
+        }
+        let ey = Double(face.eye.y)
+        let profile = eyes.count < 2
+        let cream = RGB(246, 234, 214)
+        let noseC = RGB(214, 142, 128), noseD = RGB(156, 92, 84)
+        let mouth = RGB(98, 62, 52), crease = RGB(190, 138, 106)
+        if !profile {
+            let lx = Double(eyes[0].x), rx = Double(eyes[1].x)
+            let cx = (lx + rx) / 2
+            // Efface l'ancien museau de Mme Mogette.
+            for y in Int(ey + 4)...Int(ey + 24) { for x in Int(cx - 13)...Int(cx + 13) {
+                let dx = (Double(x) - cx) / 13, dy = (Double(y) - (ey + 14)) / 10
+                if dx * dx + dy * dy <= 1 { put(x, y, cream, 1, force: true) }
+            }}
+            // Plis du nez (larmiers) : du coin intérieur de l'œil vers le nez.
+            let half = (rx - lx) / 2
+            line(cx - half + 5, ey + 4, cx - 4, ey + 9, crease)
+            line(cx + half - 5, ey + 4, cx + 4, ey + 9, crease)
+            // Nez : petit triangle rose, très haut (entre les yeux).
+            let ny = ey + 5
+            let rows: [Double] = [4.5, 3.5, 2.5, 1.5, 0.5]
+            for (r, hw) in rows.enumerated() {
+                for x in Int((cx - hw).rounded(.down))...Int((cx + hw).rounded(.down)) {
+                    let edge = abs(Double(x) + 0.5 - cx) > hw - 1 || r == rows.count - 1
+                    put(x, Int(ny) + r, edge ? noseD : noseC)
+                }
+            }
+            // Philtrum puis bouche boudeuse (arc vers le bas).
+            line(cx, ny + 5, cx, ny + 9, mouth)
+            for o in [0.0, 0.8] {
+                line(cx, ny + 9 + o, cx - 4, ny + 11 + o, mouth); line(cx - 4, ny + 11 + o, cx - 8, ny + 15 + o, mouth)
+                line(cx, ny + 9 + o, cx + 4, ny + 11 + o, mouth); line(cx + 4, ny + 11 + o, cx + 8, ny + 15 + o, mouth)
+            }
+        } else {
+            // De profil : petit nez rose au bout du museau raccourci, bouche tombante.
+            let ex = Double(face.eye.x)
+            let nx = ex + 3 + (Double(face.nose.x) - ex - 3) / 1.55
+            for dy in 0..<3 { for dx in -1...1 { put(Int(nx) + dx - 1, Int(ey) + 5 + dy, dy == 2 ? noseD : noseC) } }
+            line(nx - 1, ey + 8, nx - 2, ey + 11, mouth)
+            line(nx - 2, ey + 11, nx - 7, ey + 13, mouth)
+        }
     }
 }
