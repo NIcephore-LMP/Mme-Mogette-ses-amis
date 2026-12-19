@@ -6,8 +6,21 @@ let args = CommandLine.arguments
 if let i = args.firstIndex(of: "--export-sprites"), i + 1 < args.count {
     let dir = URL(fileURLWithPath: args[i + 1], isDirectory: true)
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    let library = SpriteLibrary()
+    var companion = Companion.mogette
+    if let c = args.firstIndex(of: "--companion"), c + 1 < args.count, let v = Companion(rawValue: args[c + 1]) { companion = v }
+    let library = SpriteLibrary(companion: companion)
     PixelArt.writePNG(library.contactSheet(), to: dir.appendingPathComponent("planche.png"))
+    // Aperçu des poses clés, en grand.
+    let picks: [(Anim, Int)] = [(.sit, 0), (.walk, 0), (.walk, 6), (.rear, 0), (.sleep, 0), (.lick, 0), (.back, 0), (.stretch, 5)]
+    let imgs = picks.map { library.frame($0.0, $0.1) }
+    let cw = imgs.map(\.width).max()!, ch = imgs.map(\.height).max()!
+    let ctx = CGContext(data: nil, width: cw * 4, height: ch * 2, bitsPerComponent: 8, bytesPerRow: 0,
+                        space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    ctx.setFillColor(NSColor(hex: 0x3B4A63).cgColor); ctx.fill(CGRect(x: 0, y: 0, width: cw * 4, height: ch * 2))
+    for (i, img) in imgs.enumerated() {
+        ctx.draw(img, in: CGRect(x: (i % 4) * cw + (cw - img.width) / 2, y: (1 - i / 4) * ch, width: img.width, height: img.height))
+    }
+    PixelArt.writePNG(ctx.makeImage()!, to: dir.appendingPathComponent("apercu.png"))
     print("Planche écrite dans \(dir.path)/planche.png")
     exit(0)
 }
