@@ -163,7 +163,8 @@ enum SpriteFX {
     }
 
     static func enrich(_ frames: inout [Anim: [CGImage]]) {
-        if let w = frames[.walk], !w.isEmpty, let walk = synthWalk(w) { frames[.walk] = walk }
+        // Marche synthétique désactivée (refusée) : on garde les 8 dessins de la planche.
+        // if let w = frames[.walk], !w.isEmpty, let walk = synthWalk(w) { frames[.walk] = walk }
         // Étirement en plusieurs temps : l'avant s'allonge, puis l'arrière, puis relâche.
         if let s = frames[.stretch], s.count == 1 {
             let b = Bitmap(s[0]); let (x0, _, x1, _) = b.box
