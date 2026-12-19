@@ -56,11 +56,114 @@ enum SpriteFX {
         return dst.image()
     }
 
+    /// Marche fabriquée à partir d'un seul dessin : on repère les pattes (colonnes séparées
+    /// sous le ventre) et on les fait osciller chacune à son tour, avec le dos qui ondule.
+    static func synthWalk(_ sources: [CGImage]) -> [CGImage]? {
+        // Choisit le dessin aux pattes les plus regroupées (posture neutre).
+        func legSpread(_ b: Bitmap) -> Int {
+            let (_, y0, _, y1) = b.box; let y = y1 - max(1, (y1 - y0) / 10)
+            var lo = b.w, hi = 0
+            for x in 0..<b.w where b.p[(y * b.w + x) * 4 + 3] > 100 { lo = min(lo, x); hi = max(hi, x) }
+            return hi - lo
+        }
+        let bitmaps = sources.map { Bitmap($0) }
+        // Le dessin où le plus de pieds touchent le sol (pattes bien distinctes), puis le plus regroupé.
+        func feet(_ b: Bitmap) -> Int {
+            let (x0, y0, x1, y1) = b.box; let y = y1 - max(2, (y1 - y0) / 20)
+            var n = 0, on = false
+            for x in x0...x1 { let o = x < x1 && b.p[(y * b.w + x) * 4 + 3] > 100; if o && !on { n += 1 }; on = o }
+            return n
+        }
+        guard let b = bitmaps.max(by: { (feet($0), -legSpread($0)) < (feet($1), -legSpread($1)) }) else { return nil }
+        let (bx0, by0, bx1, by1) = b.box
+        let H = by1 - by0
+        func runs(_ y: Int) -> [(Int, Int)] {
+            var r: [(Int, Int)] = []; var start = -1
+            for x in bx0...bx1 {
+                let on = x < bx1 && b.p[(y * b.w + x) * 4 + 3] > 100
+                if on && start < 0 { start = x }
+                if !on && start >= 0 { if x - start >= 2 { r.append((start, x)) }; start = -1 }
+            }
+            return r
+        }
+        // Haut des pattes : on remonte depuis le sol tant que les pattes restent séparées.
+        var legTop = by1 - 1
+        var y = by1 - max(2, H / 20)
+        let footRuns = runs(y)
+        guard footRuns.count >= 2 else { return nil }
+        while y > by0 + H / 3 {
+            if runs(y).count < 2 { break }
+            legTop = y; y -= 1
+        }
+        legTop += max(1, H / 40)
+        // Chaque patte : sa colonne aux pieds, élargie un peu.
+        let legs = footRuns.filter { $0.1 - $0.0 < (bx1 - bx0) / 3 }
+        guard legs.count >= 2 else { return nil }
+        let legLen = Double(by1 - legTop)
+        let midX = Double(bx0 + bx1) / 2
+        // Phases : les pattes arrière (gauche) et avant (droite) alternent, en diagonale.
+        let phases: [Double] = legs.enumerated().map { i, l in
+            let front = Double(l.0 + l.1) / 2 > midX
+            let inPair = legs.filter { (Double($0.0 + $0.1) / 2 > midX) == front }.firstIndex { $0 == l } ?? 0
+            return (front ? 0.25 : 0) + (inPair % 2 == 0 ? 0 : 0.5) + Double(i) * 0
+        }
+        let n = 12
+        let amp = legLen * 0.36          // amplitude du pas au niveau du pied
+        let lift = legLen * 0.16
+        return (0..<n).map { f in
+            let t = Double(f) / Double(n)
+            let bob = (0.5 - 0.5 * cos(t * 4 * .pi)) * Double(H) * 0.012
+            var dst = Bitmap(w: b.w, h: b.h)
+            for yy in 0..<b.h { for xx in 0..<b.w {
+                let x = Double(xx) + 0.5, y = Double(yy) + 0.5
+                var c = (0.0, 0.0, 0.0, 0.0)
+                if y < Double(legTop) + 0.5 {
+                    // Corps : léger rebond, la queue ondule.
+                    var sx = x
+                    if x < Double(bx0) + Double(bx1 - bx0) * 0.25 {
+                        let k = 1 - (x - Double(bx0)) / (Double(bx1 - bx0) * 0.25)
+                        sx = x; let sy = y + bob - sin(t * 2 * .pi) * k * k * Double(H) * 0.03
+                        c = b.sample(sx, sy)
+                    } else { c = b.sample(sx, y + bob) }
+                } else {
+                    // Pattes : chaque patte pivote depuis le haut ; le pied se lève quand il avance.
+                    let s = (y - Double(legTop)) / max(1, legLen)
+                    for (i, l) in legs.enumerated() {
+                        let ph = (t + phases[i]) * 2 * .pi
+                        let dx = sin(ph) * amp * pow(s, 1.25)
+                        let up = max(0, cos(ph)) * lift * s
+                        let sx = x - dx
+                        if sx >= Double(l.0) - 1 && sx <= Double(l.1) + 1 {
+                            let cc = b.sample(sx, (y + up + bob * (1 - s)))
+                            if cc.3 > c.3 { c = cc }
+                        }
+                    }
+                    // Ventre / fourrure non attribués à une patte : restent en place.
+                    // Haut des cuisses / fourrure du ventre : reste en place et s'estompe vers le bas,
+                    // ce qui bouche les trous laissés par les pattes qui bougent.
+                    if c.3 < 250 && s < 0.2 {
+                        let cc = b.sample(x, y + bob)
+                        let fade = 1 - smooth(0.06, 0.2, s)
+                        let a = cc.3 * fade
+                        if a > c.3 {
+                            let k = 1 - c.3 / 255
+                            c = (c.0 + cc.0 * fade * k, c.1 + cc.1 * fade * k, c.2 + cc.2 * fade * k, c.3 + a * k)
+                        }
+                    }
+                }
+                let i = (yy * b.w + xx) * 4
+                dst.p[i] = UInt8(min(255, c.0)); dst.p[i+1] = UInt8(min(255, c.1)); dst.p[i+2] = UInt8(min(255, c.2)); dst.p[i+3] = UInt8(min(255, c.3))
+            }}
+            return dst.image()
+        }
+    }
+
     static func smooth(_ e0: Double, _ e1: Double, _ v: Double) -> Double {
         let t = min(1, max(0, (v - e0) / (e1 - e0))); return t * t * (3 - 2 * t)
     }
 
     static func enrich(_ frames: inout [Anim: [CGImage]]) {
+        if let w = frames[.walk], !w.isEmpty, let walk = synthWalk(w) { frames[.walk] = walk }
         // Étirement en plusieurs temps : l'avant s'allonge, puis l'arrière, puis relâche.
         if let s = frames[.stretch], s.count == 1 {
             let b = Bitmap(s[0]); let (x0, _, x1, _) = b.box
@@ -93,12 +196,21 @@ enum SpriteFX {
         breathe(.sleep, amount: 0.035, count: 8)
         breathe(.back, amount: 0.03, count: 6)
         breathe(.sit, amount: 0.012, count: 8)
-        // Debout : léger balancement.
+        // Debout : elle se penche d'un côté en se balançant (le haut du corps pivote sur les hanches).
         if let f = frames[.rear], f.count == 1 {
-            let b = Bitmap(f[0]); let (_, y0, _, y1) = b.box
-            frames[.rear] = (0..<6).map { i in
-                let a = sin(Double(i) / 6 * 2 * .pi) * 0.025
-                return warp(b) { x, y in (x + a * (Double(y1) - y) * (Double(y1 - y0) > 0 ? 1 : 0), y) }
+            let b = Bitmap(f[0]); let (x0, y0, x1, y1) = b.box
+            let px = Double(x0 + x1) / 2, py = Double(y1) - Double(y1 - y0) * 0.12
+            let n = 16
+            frames[.rear] = (0..<n).map { i in
+                let deg = 5.5 + 3.5 * sin(Double(i) / Double(n) * 2 * .pi)   // toujours penchée, plus ou moins
+                let a = deg * .pi / 180
+                return warp(b, width: Int(Double(b.w) * 1.15)) { x, y in
+                    // poids : 0 aux pieds, 1 au-dessus des hanches
+                    let k = smooth(py + Double(y1 - y0) * 0.04, py - Double(y1 - y0) * 0.1, y)
+                    let ang = a * k
+                    let dx = x - px, dy = y - py
+                    return (px + dx * cos(ang) - dy * sin(ang), py + dx * sin(ang) + dy * cos(ang))
+                }
             }
         }
         // Toilette : la tête monte et descend le long de la patte.

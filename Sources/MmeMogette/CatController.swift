@@ -272,7 +272,7 @@ final class CatController {
             let n = sprites.count(.stretch)
             return sprites.frame(.stretch, min(n - 1, Int(stateElapsed / stateDuration * Double(n))))
         case .sleeping: return sprites.frame(.sleep, Int(animClock / 0.45))
-        case .rearing: return sprites.frame(.rear, Int(animClock / 0.35))
+        case .rearing: return sprites.frame(.rear, Int(animClock / (sprites.isCustom ? 0.16 : 0.35)))
         case .lounging: return sprites.frame(.back, Int(animClock / 0.3))
         case .chasing:
             if hop > 0 { return sprites.frame(.run, sprites.isCustom ? 0 : 2) }
