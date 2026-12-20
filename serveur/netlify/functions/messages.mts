@@ -1,5 +1,5 @@
 import type { Config, Context } from "@netlify/functions"
-import { store, aujourdhui, json } from "../../lib/commun.mts"
+import { store, aujourdhui, premierJourConserve, json } from "../../lib/commun.mts"
 
 const MAX_TEXTE = 280
 const MAX_PSEUDO = 24
@@ -8,7 +8,7 @@ const MAX_PAR_JOUR = 2000
 type Message = { id: string; ts: number; pseudo: string; texte: string; compagnon?: string }
 
 /**
- * GET  /api/messages?depuis=<ms>  → messages du jour plus récents que « depuis »
+ * GET  /api/messages?depuis=<ms>  → messages des 7 derniers jours plus récents que « depuis »
  * POST /api/messages {pseudo, texte, compagnon}
  * Les deux exigent l'en-tête « X-Code » égal à la variable d'environnement CODE_ACCES.
  */
@@ -22,11 +22,12 @@ export default async (req: Request, _context: Context) => {
 
   if (req.method === "GET") {
     const depuis = Number(new URL(req.url).searchParams.get("depuis") ?? 0) || 0
-    const { blobs } = await s.list({ prefix: `${jour}/` })
+    const debut = premierJourConserve()
+    const { blobs } = await s.list()
     const cles = blobs.map(b => b.key)
-      .filter(k => Number(k.slice(jour.length + 1).split("-")[0]) > depuis)
+      .filter(k => k.slice(0, 10) >= debut && Number(k.slice(11).split("-")[0]) > depuis)
       .sort()
-      .slice(-200)
+      .slice(-300)
     const messages = (await Promise.all(cles.map(k => s.get(k, { type: "json" }) as Promise<Message | null>)))
       .filter((m): m is Message => m !== null)
     return json({ jour, messages })

@@ -195,7 +195,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if messagerie.actif {
             let n = messagerie.nonLus
             chat.addItem(item("Écrire un message… (double-clic sur le chat)", #selector(menuEcrire)))
-            chat.addItem(item(n > 0 ? "Historique du jour (\(n) non lu\(n > 1 ? "s" : ""))…" : "Historique du jour…", #selector(menuMessagerieOuvrir)))
+            chat.addItem(item(n > 0 ? "Historique (\(n) non lu\(n > 1 ? "s" : ""))…" : "Historique des 7 derniers jours…", #selector(menuMessagerieOuvrir)))
             chat.addItem(.separator())
             chat.addItem(item("Pseudo : \(messagerie.pseudo)…", #selector(menuMessageriePseudo)))
             chat.addItem(item("Code d'accès…", #selector(menuMessagerieCode)))
@@ -332,7 +332,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         bulleAffichee = m
         bullePerso = nil
-        var lignes: [PixelBubble.Ligne] = [.init(texte: m.pseudo, couleur: PixelBubble.pseudo)]
+        var lignes: [PixelBubble.Ligne] = [.init(texte: m.pseudo + Self.quand(m.ts), couleur: PixelBubble.pseudo)]
         lignes += PixelBubble.couper(m.texte, largeur: largeurTexte).map { .init(texte: $0, couleur: PixelBubble.encre) }
         let reste = messagerie.aLire.count - 1
         lignes.append(.init(texte: reste > 0 ? "clic : suivant (\(reste))" : "clic : fermer", couleur: PixelBubble.discret))
@@ -340,6 +340,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         placerBulles()
         bulleMessage.orderFrontRegardless()
         NSSound(named: "Pop")?.play()
+    }
+
+    /// « · hier 18:42 » ou « · lun. 14 déc. » pour un message qui n'est pas d'aujourd'hui.
+    static func quand(_ ts: Double) -> String {
+        let d = Date(timeIntervalSince1970: ts / 1000)
+        let cal = Calendar.current
+        if cal.isDateInToday(d) { return "" }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "fr_FR")
+        if cal.isDateInYesterday(d) { f.dateFormat = "HH:mm"; return " · hier " + f.string(from: d) }
+        f.dateFormat = "EEE d MMM"
+        return " · " + f.string(from: d)
     }
 
     private func fermerBulle() {

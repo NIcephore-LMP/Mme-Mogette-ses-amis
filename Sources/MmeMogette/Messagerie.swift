@@ -1,6 +1,6 @@
 import AppKit
 
-/// Un message de la messagerie (effacée chaque nuit côté serveur).
+/// Un message de la messagerie (gardée 7 jours côté serveur).
 struct MessageChat: Codable, Equatable {
     let id: String
     let ts: Double
@@ -253,7 +253,7 @@ final class FenetreMessagerie: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         let sortie = NSMutableAttributedString()
         let gris: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor]
         if messagerie.messages.isEmpty {
-            sortie.append(NSAttributedString(string: "Aucun message aujourd'hui. Dis bonjour !\nLes messages sont effacés chaque nuit.", attributes: gris))
+            sortie.append(NSAttributedString(string: "Aucun message ces 7 derniers jours. Dis bonjour !\nLes messages sont effacés au bout de 7 jours.", attributes: gris))
         }
         for m in messagerie.messages {
             let moi = m.pseudo == messagerie.pseudo
@@ -261,7 +261,7 @@ final class FenetreMessagerie: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             sortie.append(NSAttributedString(string: "\(emoji) \(m.pseudo)  ", attributes: [
                 .font: NSFont.boldSystemFont(ofSize: 13),
                 .foregroundColor: moi ? NSColor.systemOrange : NSColor.labelColor]))
-            sortie.append(NSAttributedString(string: heure.string(from: Date(timeIntervalSince1970: m.ts / 1000)) + "\n", attributes: gris))
+            sortie.append(NSAttributedString(string: heure.string(from: Date(timeIntervalSince1970: m.ts / 1000)) + AppDelegate.quand(m.ts) + "\n", attributes: gris))
             sortie.append(NSAttributedString(string: m.texte + "\n\n", attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.labelColor]))
         }
         texte.textStorage?.setAttributedString(sortie)
