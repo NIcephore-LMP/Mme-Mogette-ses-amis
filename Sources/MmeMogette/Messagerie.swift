@@ -34,7 +34,7 @@ final class Messagerie {
     private(set) var messages: [MessageChat] = []
     private(set) var nonLus = 0
     private(set) var etat = ""            // dernier problème rencontré, affiché dans la fenêtre
-    var fenetreOuverte = false { didSet { if fenetreOuverte { nonLus = 0; onChange?() } } }
+    var fenetreOuverte = false { didSet { if fenetreOuverte { nonLus = 0; onChange?() }; if actif { programmer() } } }
     var onChange: (() -> Void)?
 
     private var timer: Timer?
@@ -46,10 +46,17 @@ final class Messagerie {
 
     // MARK: - Relève
 
+    /// Fenêtre ouverte : relève toutes les 2 s (quasi instantané). Fermée : toutes les 20 s, pour le compteur de non-lus.
+    private var intervalle: TimeInterval { fenetreOuverte ? 2 : 20 }
+
     private func demarrer() {
-        guard timer == nil else { return }
         relever()
-        let t = Timer(timeInterval: 15, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.relever() } }
+        programmer()
+    }
+
+    private func programmer() {
+        timer?.invalidate()
+        let t = Timer(timeInterval: intervalle, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.relever() } }
         RunLoop.main.add(t, forMode: .common)
         timer = t
     }

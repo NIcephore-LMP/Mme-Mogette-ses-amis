@@ -56,5 +56,5 @@ export default async (req: Request, _context: Context) => {
 export const config: Config = {
   path: "/api/messages",
   method: ["GET", "POST"],
-  rateLimit: { action: "rate_limit", aggregateBy: ["ip", "domain"], windowSize: 60, windowLimit: 60 },
+  rateLimit: { action: "rate_limit", aggregateBy: ["ip", "domain"], windowSize: 60, windowLimit: 120 },
 }
