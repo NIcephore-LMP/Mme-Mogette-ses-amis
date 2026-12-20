@@ -13,6 +13,12 @@ range l'app dans Applications, puis suis le guide ci-dessous (à faire une seule
 
 Pour les habitués du Terminal : `curl -fsSL https://raw.githubusercontent.com/NIcephore-LMP/Mme-Mogette-ses-amis/main/install.sh | bash`
 
+## Messagerie
+
+Menu de la patte › **Messagerie** (coupée par défaut) : un chat entre utilisateurs, effacé chaque nuit, protégé par un code d'accès
+(à demander à Antoine). Le serveur est dans `serveur/` : deux fonctions Netlify (`/api/messages` et l'effacement planifié) et Netlify Blobs.
+Projet Netlify : mme-mogette (https://mme-mogette.netlify.app), variable d'environnement `CODE_ACCES`.
+
 ## Construire et partager
 
 ```bash
