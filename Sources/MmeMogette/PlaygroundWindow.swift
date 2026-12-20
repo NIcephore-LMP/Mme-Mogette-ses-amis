@@ -27,6 +27,7 @@ final class PlaygroundWindow: NSPanel {
 
 final class PlaygroundView: NSView {
     var onClick: (() -> Void)?
+    var onDoubleClick: (() -> Void)?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -38,5 +39,5 @@ final class PlaygroundView: NSView {
 
     override var isFlipped: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override func mouseDown(with event: NSEvent) { onClick?() }
+    override func mouseDown(with event: NSEvent) { event.clickCount >= 2 ? onDoubleClick?() : onClick?() }
 }

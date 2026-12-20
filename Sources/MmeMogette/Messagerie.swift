@@ -32,9 +32,26 @@ final class Messagerie {
     var serveur: String { defaults.string(forKey: "messagerieServeur") ?? Self.serveurParDefaut }
 
     private(set) var messages: [MessageChat] = []
-    private(set) var nonLus = 0
+    /// Messages des autres pas encore lus (affichés en bulles, un par un).
+    var aLire: [MessageChat] { messages.filter { $0.pseudo != pseudo && $0.ts > vuJusqua } }
+    var nonLus: Int { aLire.count }
+    private var vuJusqua: Double {
+        get { defaults.double(forKey: "messagerieVu") }
+        set { defaults.set(newValue, forKey: "messagerieVu") }
+    }
+    func marquerLu(_ m: MessageChat) {
+        vuJusqua = max(vuJusqua, m.ts)
+        onChange?()
+    }
+    /// Une conversation est « en cours » pendant 2 minutes après une activité : relève rapide.
+    private var derniereActivite = Date.distantPast
+    func activite() {
+        let lent = Date().timeIntervalSince(derniereActivite) > 120
+        derniereActivite = Date()
+        if lent && actif { relever(); programmer() }
+    }
     private(set) var etat = ""            // dernier problème rencontré, affiché dans la fenêtre
-    var fenetreOuverte = false { didSet { if fenetreOuverte { nonLus = 0; onChange?() }; if actif { programmer() } } }
+    var fenetreOuverte = false { didSet { if fenetreOuverte { activite() }; if actif { programmer() } } }
     var onChange: (() -> Void)?
 
     private var timer: Timer?
@@ -47,7 +64,7 @@ final class Messagerie {
     // MARK: - Relève
 
     /// Fenêtre ouverte : relève toutes les 2 s (quasi instantané). Fermée : toutes les 20 s, pour le compteur de non-lus.
-    private var intervalle: TimeInterval { fenetreOuverte ? 2 : 20 }
+    private var intervalle: TimeInterval { fenetreOuverte || Date().timeIntervalSince(derniereActivite) < 120 ? 3 : 30 }
 
     private func demarrer() {
         relever()
@@ -56,19 +73,25 @@ final class Messagerie {
 
     private func programmer() {
         timer?.invalidate()
-        let t = Timer(timeInterval: intervalle, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.relever() } }
+        let t = Timer(timeInterval: intervalle, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.relever()
+                if self.timer?.timeInterval != self.intervalle { self.programmer() } // conversation finie : on ralentit
+            }
+        }
         RunLoop.main.add(t, forMode: .common)
         timer = t
     }
 
     private func arreter() {
         timer?.invalidate(); timer = nil
-        messages = []; nonLus = 0; dernier = 0; jour = ""
+        messages = []; dernier = 0; jour = ""
         onChange?()
     }
 
     private func reinitialiser() {
-        messages = []; nonLus = 0; dernier = 0; jour = ""; etat = ""
+        messages = []; dernier = 0; jour = ""; etat = ""
         if actif { relever() }
         onChange?()
     }
@@ -95,7 +118,7 @@ final class Messagerie {
                 guard !nouveaux.isEmpty else { break }
                 self.messages = (self.messages + nouveaux).sorted { $0.ts < $1.ts }.suffix(300)
                 self.dernier = self.messages.last?.ts ?? self.dernier
-                if !self.fenetreOuverte { self.nonLus += nouveaux.filter { $0.pseudo != self.pseudo }.count }
+                if nouveaux.contains(where: { $0.pseudo != self.pseudo }) { self.activite() }
             }
             self.onChange?()
         }

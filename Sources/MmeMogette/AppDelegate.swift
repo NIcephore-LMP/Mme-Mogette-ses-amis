@@ -21,6 +21,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var geometryCheck: TimeInterval = 0
     private var catVisible = true
     private let messagerie = Messagerie()
+    private let bulleMessage = FenetreBulle()
+    private let bulleSaisie = BulleSaisie()
+    private var bulleAffichee: MessageChat?        // message reçu affiché en bulle
+    private var bullePerso: (texte: String, jusqua: Date)?  // ce que notre chat vient de dire
+    private var reponseA: String?
     private lazy var fenetreMessagerie = FenetreMessagerie(messagerie: messagerie) { [weak self] in self?.companion.rawValue ?? "" }
 
     /// Facteur de taille choisi dans le menu (0.75 petit, 1 normal, 1.4 grand).
@@ -32,6 +37,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         cat = CatController(root: window.playground.layer!, sprites: sprites)
         window.playground.onClick = { [weak self] in self?.cat.pet() }
+        window.playground.onDoubleClick = { [weak self] in self?.ouvrirSaisie() }
+        bulleMessage.onClic = { [weak self] in self?.fermerBulle() }
+        bulleSaisie.onClic = { }
+        bulleSaisie.onChange = { [weak self] in self?.dessinerSaisie() }
+        bulleSaisie.onFermer = { [weak self] in self?.bulleSaisie.orderOut(nil) }
+        bulleSaisie.onEnvoi = { [weak self] t in self?.envoyerDepuisBulle(t) }
         if let key = UserDefaults.standard.string(forKey: "lockedPose"), !key.isEmpty,
            let pose = Self.poses.first(where: { $0.key == key }) { cat.lock(pose.state) }
         setupStatusItem()
@@ -91,6 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if geometryCheck > 2 { geometryCheck = 0; relayout(force: false) }
 
         cat.tick(dt)
+        placerBulles()
 
         // Le chat est cliquable ; le reste de la fenêtre laisse passer les clics.
         let mouse = NSEvent.mouseLocation
@@ -182,7 +194,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         chat.addItem(item("Activer la messagerie", #selector(menuMessagerieActive), checked: messagerie.actif))
         if messagerie.actif {
             let n = messagerie.nonLus
-            chat.addItem(item(n > 0 ? "Ouvrir la messagerie (\(n) nouveau\(n > 1 ? "x" : ""))…" : "Ouvrir la messagerie…", #selector(menuMessagerieOuvrir)))
+            chat.addItem(item("Écrire un message… (double-clic sur le chat)", #selector(menuEcrire)))
+            chat.addItem(item(n > 0 ? "Historique du jour (\(n) non lu\(n > 1 ? "s" : ""))…" : "Historique du jour…", #selector(menuMessagerieOuvrir)))
             chat.addItem(.separator())
             chat.addItem(item("Pseudo : \(messagerie.pseudo)…", #selector(menuMessageriePseudo)))
             chat.addItem(item("Code d'accès…", #selector(menuMessagerieCode)))
@@ -261,6 +274,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func messagerieChange() {
         fenetreMessagerie.rafraichir()
+        montrerProchaineBulle()
         let n = messagerie.nonLus
         statusItem.button?.title = n > 0 ? " \(n)" : ""
         statusItem.button?.imagePosition = .imageLeading
@@ -297,10 +311,97 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             messagerie.code = c
         }
         messagerie.actif = true
-        fenetreMessagerie.montrer()
+        ouvrirSaisie()
     }
 
     @objc private func menuMessagerieOuvrir() { fenetreMessagerie.montrer() }
+    @objc private func menuEcrire() { ouvrirSaisie() }
+
+    // MARK: - Bulles au-dessus du chat
+
+    private let largeurTexte: CGFloat = 150
+
+    /// Affiche le prochain message non lu (s'il n'y en a pas déjà un à l'écran).
+    private func montrerProchaineBulle() {
+        guard messagerie.actif, catVisible else { bulleMessage.orderOut(nil); bulleAffichee = nil; return }
+        if let m = bulleAffichee, messagerie.aLire.contains(m) { return }
+        guard let m = messagerie.aLire.first else {
+            bulleAffichee = nil
+            if bullePerso == nil { bulleMessage.orderOut(nil) }
+            return
+        }
+        bulleAffichee = m
+        bullePerso = nil
+        var lignes: [PixelBubble.Ligne] = [.init(texte: m.pseudo, couleur: PixelBubble.pseudo)]
+        lignes += PixelBubble.couper(m.texte, largeur: largeurTexte).map { .init(texte: $0, couleur: PixelBubble.encre) }
+        let reste = messagerie.aLire.count - 1
+        lignes.append(.init(texte: reste > 0 ? "clic : suivant (\(reste))" : "clic : fermer", couleur: PixelBubble.discret))
+        bulleMessage.afficher(PixelBubble.bulle(lignes), facteur: 2)
+        placerBulles()
+        bulleMessage.orderFrontRegardless()
+        NSSound(named: "Pop")?.play()
+    }
+
+    private func fermerBulle() {
+        if let m = bulleAffichee {
+            reponseA = m.pseudo
+            messagerie.marquerLu(m)   // déclenche montrerProchaineBulle via onChange
+        } else {
+            bullePerso = nil
+            bulleMessage.orderOut(nil)
+        }
+    }
+
+    private func ouvrirSaisie() {
+        guard catVisible else { return }
+        guard messagerie.actif else { menuMessagerieActive(); return }
+        if let m = bulleAffichee { reponseA = m.pseudo; messagerie.marquerLu(m) }
+        bulleMessage.orderOut(nil)
+        bullePerso = nil
+        messagerie.activite()
+        bulleSaisie.ouvrir()
+        dessinerSaisie()
+    }
+
+    private func dessinerSaisie() {
+        let t = bulleSaisie.texte
+        var lignes: [PixelBubble.Ligne] = []
+        if let r = reponseA { lignes.append(.init(texte: "→ \(r)", couleur: PixelBubble.discret)) }
+        if t.isEmpty {
+            lignes.append(.init(texte: "Écris ton message_", couleur: PixelBubble.discret))
+        } else {
+            lignes += PixelBubble.couper(t + "_", largeur: largeurTexte).map { .init(texte: $0, couleur: PixelBubble.encre) }
+        }
+        lignes.append(.init(texte: "Entrée : envoyer  Échap : fermer", couleur: PixelBubble.discret))
+        bulleSaisie.afficher(PixelBubble.bulle(lignes, largeurMin: 120), facteur: 2)
+        placerBulles()
+    }
+
+    private func envoyerDepuisBulle(_ t: String) {
+        bulleSaisie.orderOut(nil)
+        reponseA = nil
+        messagerie.publier(t, compagnon: companion.rawValue) { [weak self] probleme in
+            guard let self else { return }
+            // Notre chat « dit » le message pendant quelques secondes (ou le problème rencontré).
+            let lignes: [PixelBubble.Ligne] = probleme.map { [.init(texte: "Pas envoyé :", couleur: PixelBubble.pseudo)]
+                + PixelBubble.couper($0, largeur: self.largeurTexte).map { .init(texte: $0, couleur: PixelBubble.encre) } }
+                ?? PixelBubble.couper(t, largeur: self.largeurTexte).map { .init(texte: $0, couleur: PixelBubble.encre) }
+            guard self.bulleAffichee == nil else { return }
+            self.bullePerso = (t, Date().addingTimeInterval(5))
+            self.bulleMessage.afficher(PixelBubble.bulle(lignes), facteur: 2)
+            self.placerBulles()
+            self.bulleMessage.orderFrontRegardless()
+        }
+    }
+
+    /// Garde les bulles au-dessus de la tête du chat, qui se déplace.
+    private func placerBulles() {
+        if let p = bullePerso, Date() > p.jusqua, bulleAffichee == nil { bullePerso = nil; bulleMessage.orderOut(nil) }
+        let r = cat.hitRect
+        let pointe = CGPoint(x: window.frame.minX + r.midX, y: window.frame.minY + r.maxY - 6)
+        if bulleMessage.isVisible { bulleMessage.placer(au: pointe) }
+        if bulleSaisie.isVisible { bulleSaisie.placer(au: pointe) }
+    }
 
     @objc private func menuMessageriePseudo() {
         if let p = demander("Ton pseudo", "Le nom que verront les autres utilisateurs.", valeur: messagerie.pseudo, placeholder: "Pseudo") {
@@ -341,6 +442,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func menuToggle() {
         catVisible.toggle()
-        if catVisible { window.orderFrontRegardless() } else { window.orderOut(nil) }
+        if catVisible { window.orderFrontRegardless() } else { window.orderOut(nil); bulleSaisie.orderOut(nil) }
+        montrerProchaineBulle()
     }
 }

@@ -2,6 +2,14 @@ import AppKit
 
 let args = CommandLine.arguments
 
+// `MmeMogette --bulle-test <fichier.png>` : dessine une bulle d'exemple (contrôle visuel).
+if let i = args.firstIndex(of: "--bulle-test"), i + 1 < args.count {
+    let texte = PixelBubble.couper("Coucou ! Mme Mogette fait la sieste sur mon Dock, et toi ? Ça va bien ? à ce soir", largeur: 150)
+    let img = PixelBubble.bulle([.init(texte: "Juliette", couleur: PixelBubble.pseudo)] + texte.map { .init(texte: $0, couleur: PixelBubble.encre) })
+    PixelArt.writePNG(PixelArt.upscale(img, by: 4), to: URL(fileURLWithPath: args[i + 1]))
+    exit(0)
+}
+
 // `MmeMogette --export-sprites <dossier>` : exporte une planche de contrôle des sprites (PNG).
 if let i = args.firstIndex(of: "--export-sprites"), i + 1 < args.count {
     let dir = URL(fileURLWithPath: args[i + 1], isDirectory: true)
