@@ -5,8 +5,11 @@ import ServiceManagement
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let window = PlaygroundWindow()
     private var companion = Companion(rawValue: UserDefaults.standard.string(forKey: "companion") ?? "") ?? .mogette
-    private var pixelMode = UserDefaults.standard.bool(forKey: "companionPixelMode")
-    private var colorVersion = PixelColorVersion.saved(in: .standard)
+    /// Réglages de travail d'Antoine (mode pixel art, palette) : invisibles dans l'app publique.
+    /// Sur son Mac : `defaults write app.mmemogette.desktop optionsDeveloppeur -bool true`.
+    private static let optionsDeveloppeur = UserDefaults.standard.bool(forKey: "optionsDeveloppeur")
+    private var pixelMode = optionsDeveloppeur ? UserDefaults.standard.bool(forKey: "companionPixelMode") : true
+    private var colorVersion = optionsDeveloppeur ? PixelColorVersion.saved(in: .standard) : .v2
     private var libraries: [Companion: SpriteLibrary] = [:]
     private var sprites: SpriteLibrary {
         if let library = libraries[companion] { return library }
@@ -171,8 +174,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let choose = NSMenuItem(title: "Compagnon", action: nil, keyEquivalent: "")
         choose.submenu = companions
         menu.addItem(choose)
-        menu.addItem(item("Mode pixel art", #selector(togglePixelMode), checked: pixelMode))
-        if pixelMode && companion != .maurice {
+        if Self.optionsDeveloppeur {
+            menu.addItem(item("Mode pixel art", #selector(togglePixelMode), checked: pixelMode))
+        }
+        if Self.optionsDeveloppeur && pixelMode && companion != .maurice {
             let palettes = NSMenu()
             for version in PixelColorVersion.allCases {
                 let option = item(version.rawValue, #selector(selectPalette(_:)), checked: version == colorVersion)
