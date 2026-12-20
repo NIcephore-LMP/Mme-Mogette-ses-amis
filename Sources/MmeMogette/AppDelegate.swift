@@ -6,10 +6,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let window = PlaygroundWindow()
     private var companion = Companion(rawValue: UserDefaults.standard.string(forKey: "companion") ?? "") ?? .mogette
     private var pixelMode = UserDefaults.standard.bool(forKey: "companionPixelMode")
+    private var originalPixelColors = UserDefaults.standard.bool(forKey: "originalPixelColors")
     private var libraries: [Companion: SpriteLibrary] = [:]
     private var sprites: SpriteLibrary {
         if let library = libraries[companion] { return library }
-        let library = SpriteLibrary(companion: companion, pixelMode: pixelMode)
+        let library = SpriteLibrary(companion: companion, pixelMode: pixelMode, originalPixelColors: originalPixelColors)
         libraries[companion] = library
         return library
     }
@@ -171,6 +172,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         choose.submenu = companions
         menu.addItem(choose)
         menu.addItem(item("Mode pixel art", #selector(togglePixelMode), checked: pixelMode))
+        if pixelMode && companion != .maurice {
+            menu.addItem(item("Palette d’origine", #selector(toggleOriginalPixelColors), checked: originalPixelColors))
+        }
         menu.addItem(.separator())
         menu.addItem(item("Jouer à la ficelle", #selector(menuPlay)))
         menu.addItem(item("Faire une sieste", #selector(menuNap)))
@@ -235,6 +239,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func togglePixelMode() {
         pixelMode.toggle()
         UserDefaults.standard.set(pixelMode, forKey: "companionPixelMode")
+        refreshSprites()
+    }
+
+    @objc private func toggleOriginalPixelColors() {
+        originalPixelColors.toggle()
+        UserDefaults.standard.set(originalPixelColors, forKey: "originalPixelColors")
+        refreshSprites()
+    }
+
+    private func refreshSprites() {
         libraries.removeAll()
         cat.useSprites(sprites)
         relayout(force: true)

@@ -43,7 +43,7 @@ enum SpriteFX {
     }
 
     /// Une palette commune à toutes les poses évite les changements de teinte en mouvement.
-    static func pixelPortrait(_ image: CGImage, companion: Companion, block: Int, pose: Anim, index: Int) -> CGImage {
+    static func pixelPortrait(_ image: CGImage, companion: Companion, block: Int, pose: Anim, index: Int, originalColors: Bool) -> CGImage {
         let swatches: [Int]
         switch companion {
         case .archie:
@@ -57,6 +57,21 @@ enum SpriteFX {
             swatches = [0x231e21, 0x393137, 0x504348, 0x665654, 0x806c66,
                         0x9a857c, 0xb59e91, 0xd2bdac, 0xeddbca, 0x91694e,
                         0xb68866, 0xd3a780, 0xe9c5a1]
+        }
+        // La sélection des pixels reste basée sur la palette d’origine pour
+        // conserver exactement le placement des ombres, des taches et des iris.
+        let warmTones: [Int: Int]
+        switch companion {
+        case .archie:
+            warmTones = [0x211c23: 0x221f1c, 0x33262b: 0x342b24, 0x473238: 0x48392f,
+                         0x58403d: 0x594638, 0x714e43: 0x705543, 0x886354: 0x896a55,
+                         0xa57e69: 0xa38369, 0x16141a: 0x171614, 0x423e46: 0x45413c]
+        case .mogette:
+            warmTones = [0x231e21: 0x23211e, 0x393137: 0x393630, 0x504348: 0x504b43,
+                         0x665654: 0x665e53, 0x806c66: 0x807569, 0x9a857c: 0x998e81,
+                         0xb59e91: 0xb3a697]
+        case .maurice:
+            warmTones = [:]
         }
         let colors = swatches.map { SIMD3<Int>($0 >> 16, ($0 >> 8) & 255, $0 & 255) }
         let src = Bitmap(image)
@@ -102,6 +117,13 @@ enum SpriteFX {
         let facialColors = colors + eyeSwatches.map {
             SIMD3<Int>($0 >> 16, ($0 >> 8) & 255, $0 & 255)
         }
+        var replacements: [SIMD3<Int>: SIMD3<Int>] = [:]
+        if !originalColors {
+            for (old, new) in warmTones {
+                let key = SIMD3(old >> 16, (old >> 8) & 255, old & 255)
+                replacements[key] = SIMD3(new >> 16, (new >> 8) & 255, new & 255)
+            }
+        }
         func paint(_ rows: Range<Int>, _ cols: Range<Int>, palette: [SIMD3<Int>]) {
             var rgb = SIMD3<Int>.zero
             var alpha = 0
@@ -126,6 +148,7 @@ enum SpriteFX {
                 let distance = 2*d.x*d.x + 3*d.y*d.y + d.z*d.z
                 if distance < best { best = distance; nearest = color }
             }
+            nearest = replacements[nearest] ?? nearest
             for yy in rows { for xx in cols {
                 let i = (yy * dst.w + xx) * 4
                 dst.p[i] = UInt8(nearest.x)

@@ -15,7 +15,7 @@ Pour les habitués du Terminal : `curl -fsSL https://raw.githubusercontent.com/N
 
 ## Messagerie
 
-Menu de la patte › **Messagerie** (coupée par défaut) : un chat entre utilisateurs, gardé 7 jours, protégé par un code d'accès
+Menu de la patte › **Messagerie** (coupée par défaut) : des messages entre utilisateurs, en bulles au-dessus du chat (double-clic sur le chat pour écrire), gardés 7 jours, protégé par un code d'accès
 (à demander à Antoine). Le serveur est dans `serveur/` : deux fonctions Netlify (`/api/messages` et l'effacement planifié) et Netlify Blobs.
 Projet Netlify : mme-mogette (https://mme-mogette.netlify.app), variable d'environnement `CODE_ACCES`.
 

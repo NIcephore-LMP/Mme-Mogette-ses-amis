@@ -41,7 +41,7 @@ final class SpriteLibrary {
 
     let pixelMode: Bool
 
-    init(companion: Companion = .mogette, palette: PixelPalette = .mogette, pixelMode: Bool = false) {
+    init(companion: Companion = .mogette, palette: PixelPalette = .mogette, pixelMode: Bool = false, originalPixelColors: Bool = false) {
         self.pixelMode = pixelMode
         var custom = false
         // Un compagnon qui a sa propre planche (Sprites/<nom>/) l'utilise telle quelle ;
@@ -74,7 +74,7 @@ final class SpriteLibrary {
                     // L’étirement commence et finit par la pose de marche.
                     let standing = anim == .stretch && (index == 0 || index == sequence.count - 1) && sequence.count > 1
                     return SpriteFX.pixelPortrait(image, companion: companion, block: block,
-                                                  pose: standing ? .walk : anim, index: index)
+                                                  pose: standing ? .walk : anim, index: index, originalColors: originalPixelColors)
                 }
             }
         }

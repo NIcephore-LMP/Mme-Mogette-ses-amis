@@ -16,7 +16,7 @@ if let i = args.firstIndex(of: "--export-sprites"), i + 1 < args.count {
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     var companion = Companion.mogette
     if let c = args.firstIndex(of: "--companion"), c + 1 < args.count, let v = Companion(rawValue: args[c + 1]) { companion = v }
-    let library = SpriteLibrary(companion: companion)
+    let library = SpriteLibrary(companion: companion, pixelMode: args.contains("--pixel"), originalPixelColors: args.contains("--palette-origine"))
     PixelArt.writePNG(library.contactSheet(), to: dir.appendingPathComponent("planche.png"))
     // Aperçu des poses clés, en grand.
     let picks: [(Anim, Int)] = [(.sit, 0), (.walk, 0), (.walk, 6), (.rear, 0), (.sleep, 0), (.lick, 0), (.back, 0), (.stretch, 5)]
