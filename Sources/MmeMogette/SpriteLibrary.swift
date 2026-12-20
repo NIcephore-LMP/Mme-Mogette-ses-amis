@@ -1,13 +1,19 @@
 import AppKit
 
 enum Companion: String, CaseIterable {
-    case mogette, maurice
+    case mogette, maurice, archie
 
-    var name: String { self == .maurice ? "M.Maurice" : "Mme Mogette" }
+    var name: String {
+        switch self {
+        case .mogette: return "Mme Mogette"
+        case .maurice: return "M.Maurice"
+        case .archie: return "Archie"
+        }
+    }
 
     var appearance: CompanionAppearance? {
         switch self {
-        case .mogette: return nil
+        case .mogette, .archie: return nil
         case .maurice: return .maurice
         }
     }
@@ -33,7 +39,10 @@ final class SpriteLibrary {
     /// Vrai si les images viennent d'une planche importée (illustration : lissage plutôt que pixels nets).
     let isCustom: Bool
 
-    init(companion: Companion = .mogette, palette: PixelPalette = .mogette) {
+    let pixelMode: Bool
+
+    init(companion: Companion = .mogette, palette: PixelPalette = .mogette, pixelMode: Bool = false) {
+        self.pixelMode = pixelMode
         var custom = false
         // Un compagnon qui a sa propre planche (Sprites/<nom>/) l'utilise telle quelle ;
         // sinon il est dérivé de la planche de Mme Mogette par son apparence.
@@ -57,6 +66,18 @@ final class SpriteLibrary {
         if custom { SpriteFX.enrich(&frames) }
         // Toutes les images partagent la même toile : sa largeur donne la résolution.
         unitPixels = max(1, (frames[.sit]?.first?.width ?? CatRenderer.PW) / CatRenderer.W)
+        if self.pixelMode {
+            let block = max(1, unitPixels * 2 / 3)
+            for anim in Anim.allCases {
+                let sequence = frames[anim] ?? []
+                frames[anim] = sequence.enumerated().map { index, image in
+                    // L’étirement commence et finit par la pose de marche.
+                    let standing = anim == .stretch && (index == 0 || index == sequence.count - 1) && sequence.count > 1
+                    return SpriteFX.pixelPortrait(image, companion: companion, block: block,
+                                                  pose: standing ? .walk : anim, index: index)
+                }
+            }
+        }
         yarn = CatRenderer.yarnImage()
         heart = PixelArt.image(CatArt.heart, palette: palette)
         zee = PixelArt.image(CatArt.zee, palette: palette)

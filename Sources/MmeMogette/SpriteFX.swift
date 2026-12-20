@@ -42,6 +42,118 @@ enum SpriteFX {
         }
     }
 
+    /// Une palette commune à toutes les poses évite les changements de teinte en mouvement.
+    static func pixelPortrait(_ image: CGImage, companion: Companion, block: Int, pose: Anim, index: Int) -> CGImage {
+        let swatches: [Int]
+        switch companion {
+        case .archie:
+            swatches = [0x211c23, 0x33262b, 0x473238, 0x58403d, 0x714e43, 0x886354,
+               0xa57e69, 0xc39d85, 0xe7cbbc, 0x925332, 0xd98939, 0xf3bd64]
+        case .maurice:
+            swatches = [0x382e35, 0x5d494a, 0x79594e, 0x977260, 0xb48e73, 0xcba68a,
+               0xdfbea1, 0xedd0b2, 0xf5dfc4, 0xffecd4, 0x736e7a, 0x969da6,
+               0xb58279, 0xdba898]
+        case .mogette:
+            swatches = [0x231e21, 0x393137, 0x504348, 0x665654, 0x806c66,
+                        0x9a857c, 0xb59e91, 0xd2bdac, 0xeddbca, 0x91694e,
+                        0xb68866, 0xd3a780, 0xe9c5a1]
+        }
+        let colors = swatches.map { SIMD3<Int>($0 >> 16, ($0 >> 8) & 255, $0 & 255) }
+        let src = Bitmap(image)
+        var dst = Bitmap(w: src.w, h: src.h)
+        let archie = companion == .archie
+        // Centre du regard dans la silhouette visible de chaque pose.
+        let gaze: (Double, Double)
+        if companion == .mogette {
+            switch pose {
+            case .sit, .blink: gaze = (0.68, 0.25)
+            case .walk: gaze = (0.91, 0.33)
+            case .run: gaze = (0.92, 0.29)
+            case .rear: gaze = (0.71, 0.21)
+            case .back: gaze = (0.90, 0.41)
+            case .stretch: gaze = (0.76, 0.47)
+            case .sleep: gaze = (0.77, 0.62)
+            case .lick: gaze = (0.84, 0.29)
+            case .crouch: gaze = (0.91, 0.44)
+            }
+        } else {
+            switch pose {
+            case .sit, .blink: gaze = archie ? (0.63, 0.22) : (0.61, 0.245)
+            case .walk: gaze = archie ? (0.91, 0.30) : (0.86, 0.32)
+            case .run:
+                let positions = archie ? [(0.92, 0.24), (0.91, 0.24), (0.83, 0.26), (0.92, 0.30)]
+                                      : [(0.87, 0.37), (0.86, 0.32), (0.90, 0.32), (0.85, 0.31)]
+                gaze = positions[index % positions.count]
+            case .rear: gaze = archie ? (0.62, 0.15) : (0.61, 0.13)
+            case .back: gaze = archie ? (0.924, 0.70) : (0.77, 0.29)
+            case .stretch: gaze = archie ? (0.74, 0.55) : (0.75, 0.54)
+            case .sleep: gaze = archie ? (0.85, 0.73) : (0.72, 0.67)
+            case .lick: gaze = archie ? (0.83, 0.31) : (0.79, 0.33)
+            case .crouch: gaze = archie ? (0.91, 0.55) : (0.86, 0.53)
+            }
+        }
+        let (left, top, right, bottom) = src.box
+        let cx = Double(left) + Double(right - left) * gaze.0
+        let cy = Double(top) + Double(bottom - top) * gaze.1
+        let scale = Double(src.h) / 276
+        let eyeSwatches = companion == .mogette
+            ? [0x161719, 0x525d57, 0x88998f, 0xb0c3b6, 0xd5e0d4, 0xf5f2e7]
+            : [0x16141a, 0x423e46, 0x637284, 0xa2b4c3, 0xf9f3de]
+        let facialColors = colors + eyeSwatches.map {
+            SIMD3<Int>($0 >> 16, ($0 >> 8) & 255, $0 & 255)
+        }
+        func paint(_ rows: Range<Int>, _ cols: Range<Int>, palette: [SIMD3<Int>]) {
+            var rgb = SIMD3<Int>.zero
+            var alpha = 0
+            var amber = SIMD3<Int>.zero, amberCount = 0
+            for yy in rows { for xx in cols {
+                let i = (yy * src.w + xx) * 4
+                let color = SIMD3(Int(src.p[i]), Int(src.p[i+1]), Int(src.p[i+2]))
+                rgb = rgb &+ color
+                // Les petits iris cuivrés doivent rester visibles sur la grille.
+                if companion == .archie, color.x > 145, color.y - color.z > 36, color.x - color.z > 85 {
+                    amber = amber &+ color
+                    amberCount += 1
+                }
+                alpha += Int(src.p[i+3])
+            }}
+            guard alpha >= rows.count * cols.count * 112 else { return }
+            let sample = amberCount >= max(1, rows.count * cols.count / 4)
+                ? amber / amberCount : (rgb &* 255) / alpha
+            var nearest = colors[0], best = Int.max
+            for color in palette {
+                let d = sample &- color
+                let distance = 2*d.x*d.x + 3*d.y*d.y + d.z*d.z
+                if distance < best { best = distance; nearest = color }
+            }
+            for yy in rows { for xx in cols {
+                let i = (yy * dst.w + xx) * 4
+                dst.p[i] = UInt8(nearest.x)
+                dst.p[i+1] = UInt8(nearest.y)
+                dst.p[i+2] = UInt8(nearest.z)
+                dst.p[i+3] = 255
+            }}
+        }
+
+        for y in stride(from: 0, to: src.h, by: block) {
+            for x in stride(from: 0, to: src.w, by: block) {
+                let dx = (Double(x) + Double(block)/2 - cx) / scale
+                let dy = (Double(y) + Double(block)/2 - cy) / scale
+                let inFace = dx*dx/(44*44) + dy*dy/(31*31) < 1
+                let inEyes = dx*dx/(29*29) + dy*dy/(12*12) < 1
+                let step = inEyes ? max(1, block/4) : inFace ? max(1, block/2) : block
+                let endY = min(y + block, src.h), endX = min(x + block, src.w)
+                for yy in stride(from: y, to: endY, by: step) {
+                    for xx in stride(from: x, to: endX, by: step) {
+                        paint(yy..<min(yy+step, endY), xx..<min(xx+step, endX),
+                              palette: inEyes ? facialColors : colors)
+                    }
+                }
+            }
+        }
+        return dst.image()
+    }
+
     /// Déforme une image : `map(x, y)` donne, pour un pixel de destination, la position source.
     static func warp(_ src: Bitmap, width: Int? = nil, _ map: (Double, Double) -> (Double, Double)) -> CGImage {
         var dst = Bitmap(w: width ?? src.w, h: src.h)

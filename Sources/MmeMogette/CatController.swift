@@ -64,7 +64,7 @@ final class CatController {
 
     func useSprites(_ sprites: SpriteLibrary) {
         self.sprites = sprites
-        let smooth = sprites.isCustom
+        let smooth = sprites.isCustom && !sprites.pixelMode
         cat.magnificationFilter = smooth ? .linear : .nearest
         cat.minificationFilter = smooth ? .trilinear : .nearest
     }

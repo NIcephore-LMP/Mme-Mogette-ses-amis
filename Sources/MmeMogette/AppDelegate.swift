@@ -5,9 +5,14 @@ import ServiceManagement
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let window = PlaygroundWindow()
     private var companion = Companion(rawValue: UserDefaults.standard.string(forKey: "companion") ?? "") ?? .mogette
-    private lazy var mogette = SpriteLibrary()
-    private lazy var maurice = SpriteLibrary(companion: .maurice)
-    private var sprites: SpriteLibrary { companion == .maurice ? maurice : mogette }
+    private var pixelMode = UserDefaults.standard.bool(forKey: "companionPixelMode")
+    private var libraries: [Companion: SpriteLibrary] = [:]
+    private var sprites: SpriteLibrary {
+        if let library = libraries[companion] { return library }
+        let library = SpriteLibrary(companion: companion, pixelMode: pixelMode)
+        libraries[companion] = library
+        return library
+    }
     private var cat: CatController!
     private var statusItem: NSStatusItem!
     private var timer: Timer?
@@ -153,6 +158,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let choose = NSMenuItem(title: "Compagnon", action: nil, keyEquivalent: "")
         choose.submenu = companions
         menu.addItem(choose)
+        menu.addItem(item("Mode pixel art", #selector(togglePixelMode), checked: pixelMode))
         menu.addItem(.separator())
         menu.addItem(item("Jouer à la ficelle", #selector(menuPlay)))
         menu.addItem(item("Faire une sieste", #selector(menuNap)))
@@ -211,6 +217,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         cat.useSprites(sprites)
         relayout(force: true)
         UserDefaults.standard.set(value, forKey: "companion")
+    }
+
+    @objc private func togglePixelMode() {
+        pixelMode.toggle()
+        UserDefaults.standard.set(pixelMode, forKey: "companionPixelMode")
+        libraries.removeAll()
+        cat.useSprites(sprites)
+        relayout(force: true)
     }
 
     static let poses: [(name: String, key: String, state: CatState?)] = [
