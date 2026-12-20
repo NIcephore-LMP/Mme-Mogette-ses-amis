@@ -3,3 +3,9 @@ dist/
 .DS_Store
 .codex-attachments/
 À envoyer/
+
+# Local Netlify folder
+.netlify
+serveur/node_modules/
+serveur/.netlify/
+serveur/.env

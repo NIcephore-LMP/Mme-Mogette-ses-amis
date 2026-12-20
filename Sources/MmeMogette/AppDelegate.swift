@@ -15,6 +15,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var geometry: DockGeometry?
     private var geometryCheck: TimeInterval = 0
     private var catVisible = true
+    private let messagerie = Messagerie()
+    private lazy var fenetreMessagerie = FenetreMessagerie(messagerie: messagerie) { [weak self] in self?.companion.rawValue ?? "" }
 
     /// Facteur de taille choisi dans le menu (0.75 petit, 1 normal, 1.4 grand).
     private var sizeFactor: CGFloat {
@@ -28,6 +30,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let key = UserDefaults.standard.string(forKey: "lockedPose"), !key.isEmpty,
            let pose = Self.poses.first(where: { $0.key == key }) { cat.lock(pose.state) }
         setupStatusItem()
+        messagerie.onChange = { [weak self] in self?.messagerieChange() }
+        fenetreMessagerie.snapshotSiDemande()
         relayout(force: true)
         window.orderFrontRegardless()
 
@@ -168,6 +172,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(lockItem)
         menu.addItem(.separator())
 
+        let chat = NSMenu()
+        chat.addItem(item("Activer la messagerie", #selector(menuMessagerieActive), checked: messagerie.actif))
+        if messagerie.actif {
+            let n = messagerie.nonLus
+            chat.addItem(item(n > 0 ? "Ouvrir la messagerie (\(n) nouveau\(n > 1 ? "x" : ""))…" : "Ouvrir la messagerie…", #selector(menuMessagerieOuvrir)))
+            chat.addItem(.separator())
+            chat.addItem(item("Pseudo : \(messagerie.pseudo)…", #selector(menuMessageriePseudo)))
+            chat.addItem(item("Code d'accès…", #selector(menuMessagerieCode)))
+        }
+        let chatItem = NSMenuItem(title: messagerie.nonLus > 0 ? "Messagerie (\(messagerie.nonLus))" : "Messagerie", action: nil, keyEquivalent: "")
+        chatItem.submenu = chat
+        menu.addItem(chatItem)
+        menu.addItem(.separator())
+
         let sizeMenu = NSMenu()
         for (idx, (name, f)) in [("Petit", 0.75), ("Normal", 1.0), ("Grand", 1.4)].enumerated() {
             sizeMenu.addItem(item(name, #selector(menuSize(_:)), checked: abs(sizeFactor - f) < 0.01, tag: idx))
@@ -224,6 +242,61 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func menuRear() { unlocked { cat.rearUp() } }
     @objc private func menuBack() { unlocked { cat.rollOver() } }
     @objc private func menuLick() { unlocked { cat.groom() } }
+
+    // MARK: - Messagerie
+
+    private func messagerieChange() {
+        fenetreMessagerie.rafraichir()
+        let n = messagerie.nonLus
+        statusItem.button?.title = n > 0 ? " \(n)" : ""
+        statusItem.button?.imagePosition = .imageLeading
+    }
+
+    /// Petite fenêtre de saisie ; renvoie nil si l'utilisateur annule.
+    private func demander(_ titre: String, _ info: String, valeur: String, placeholder: String) -> String? {
+        let alerte = NSAlert()
+        alerte.messageText = titre
+        alerte.informativeText = info
+        alerte.addButton(withTitle: "OK")
+        alerte.addButton(withTitle: "Annuler")
+        let champ = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
+        champ.stringValue = valeur
+        champ.placeholderString = placeholder
+        alerte.accessoryView = champ
+        alerte.window.initialFirstResponder = champ
+        NSApp.activate(ignoringOtherApps: true)
+        guard alerte.runModal() == .alertFirstButtonReturn else { return nil }
+        let v = champ.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        return v.isEmpty ? nil : v
+    }
+
+    @objc private func menuMessagerieActive() {
+        if messagerie.actif { messagerie.actif = false; return }
+        if messagerie.pseudo.isEmpty {
+            guard let p = demander("Ton pseudo", "Le nom que verront les autres utilisateurs de Mme Mogette.",
+                                   valeur: NSFullUserName().components(separatedBy: " ").first ?? "", placeholder: "Pseudo") else { return }
+            messagerie.pseudo = String(p.prefix(24))
+        }
+        if messagerie.code.isEmpty {
+            guard let c = demander("Code d'accès", "Le code de la messagerie, que t'a donné la personne qui t'a envoyé l'app.",
+                                   valeur: "", placeholder: "Code") else { return }
+            messagerie.code = c
+        }
+        messagerie.actif = true
+        fenetreMessagerie.montrer()
+    }
+
+    @objc private func menuMessagerieOuvrir() { fenetreMessagerie.montrer() }
+
+    @objc private func menuMessageriePseudo() {
+        if let p = demander("Ton pseudo", "Le nom que verront les autres utilisateurs.", valeur: messagerie.pseudo, placeholder: "Pseudo") {
+            messagerie.pseudo = String(p.prefix(24)); fenetreMessagerie.rafraichir()
+        }
+    }
+
+    @objc private func menuMessagerieCode() {
+        if let c = demander("Code d'accès", "Le code de la messagerie.", valeur: messagerie.code, placeholder: "Code") { messagerie.code = c }
+    }
 
     @objc private func menuSize(_ sender: NSMenuItem) {
         sizeFactor = [0.75, 1.0, 1.4][sender.tag]

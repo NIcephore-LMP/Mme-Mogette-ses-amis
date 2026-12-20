@@ -1,0 +1,7 @@
+# Messagerie de « Mme Mogette et ses amis » (fonctions Netlify + Netlify Blobs).
+[build]
+  publish = "public"
+  command = "echo ok"
+
+[functions]
+  node_bundler = "esbuild"
