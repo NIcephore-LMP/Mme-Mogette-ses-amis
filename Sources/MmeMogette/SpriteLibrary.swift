@@ -19,6 +19,22 @@ enum Companion: String, CaseIterable {
     }
 }
 
+enum PixelColorVersion: String, CaseIterable {
+    case original = "Avant"
+    case v1 = "V1"
+    case v2 = "V2"
+
+    static func saved(in defaults: UserDefaults) -> Self {
+        if let key = defaults.string(forKey: "pixelColorVersion"), let version = Self(rawValue: key) {
+            return version
+        }
+        if defaults.object(forKey: "originalPixelColors") != nil {
+            return defaults.bool(forKey: "originalPixelColors") ? .original : .v1
+        }
+        return .v2
+    }
+}
+
 enum Anim: String, CaseIterable {
     case sit, blink, walk, run, stretch, sleep, rear, back, lick, crouch
 }
@@ -41,7 +57,7 @@ final class SpriteLibrary {
 
     let pixelMode: Bool
 
-    init(companion: Companion = .mogette, palette: PixelPalette = .mogette, pixelMode: Bool = false, originalPixelColors: Bool = false) {
+    init(companion: Companion = .mogette, palette: PixelPalette = .mogette, pixelMode: Bool = false, colorVersion: PixelColorVersion = .v2) {
         self.pixelMode = pixelMode
         var custom = false
         // Un compagnon qui a sa propre planche (Sprites/<nom>/) l'utilise telle quelle ;
@@ -74,7 +90,7 @@ final class SpriteLibrary {
                     // L’étirement commence et finit par la pose de marche.
                     let standing = anim == .stretch && (index == 0 || index == sequence.count - 1) && sequence.count > 1
                     return SpriteFX.pixelPortrait(image, companion: companion, block: block,
-                                                  pose: standing ? .walk : anim, index: index, originalColors: originalPixelColors)
+                                                  pose: standing ? .walk : anim, index: index, colorVersion: colorVersion)
                 }
             }
         }

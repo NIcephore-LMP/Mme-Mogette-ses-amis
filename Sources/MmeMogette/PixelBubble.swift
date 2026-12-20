@@ -4,11 +4,11 @@ import CoreText
 /// Bulles de dialogue et texte en pixel art : tout est dessiné à 1 pixel = 1 « pixel d'art »,
 /// sans lissage, puis agrandi au plus proche voisin, comme les chats.
 enum PixelBubble {
-    static let encre = NSColor(hex: 0x23211E)
-    static let fond = NSColor(hex: 0xF7F2EA)
+    static let encre = NSColor(hex: 0x2C2925)
+    static let fond = NSColor(hex: 0xF8F1E6)
     static let ombre = NSColor(hex: 0x000000).withAlphaComponent(0.22)
-    static let pseudo = NSColor(hex: 0x91694E)
-    static let discret = NSColor(hex: 0x807569)
+    static let pseudo = NSColor(hex: 0x855A39)
+    static let discret = NSColor(hex: 0x726556)
 
     static var police: CTFont {
         CTFontCreateWithName("Geneva" as CFString, 10, nil)

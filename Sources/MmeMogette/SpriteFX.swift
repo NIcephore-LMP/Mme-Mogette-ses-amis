@@ -43,7 +43,7 @@ enum SpriteFX {
     }
 
     /// Une palette commune à toutes les poses évite les changements de teinte en mouvement.
-    static func pixelPortrait(_ image: CGImage, companion: Companion, block: Int, pose: Anim, index: Int, originalColors: Bool) -> CGImage {
+    static func pixelPortrait(_ image: CGImage, companion: Companion, block: Int, pose: Anim, index: Int, colorVersion: PixelColorVersion) -> CGImage {
         let swatches: [Int]
         switch companion {
         case .archie:
@@ -60,18 +60,29 @@ enum SpriteFX {
         }
         // La sélection des pixels reste basée sur la palette d’origine pour
         // conserver exactement le placement des ombres, des taches et des iris.
-        let warmTones: [Int: Int]
-        switch companion {
-        case .archie:
-            warmTones = [0x211c23: 0x221f1c, 0x33262b: 0x342b24, 0x473238: 0x48392f,
+        let tones: [Int: Int]
+        switch (companion, colorVersion) {
+        case (.archie, .v2):
+            tones = [0x211c23: 0x1b1713, 0x33262b: 0x2d2119, 0x473238: 0x402c20,
+                     0x58403d: 0x523a29, 0x714e43: 0x694831, 0x886354: 0x865e40,
+                     0xa57e69: 0xa67a53, 0xc39d85: 0xc39974, 0xe7cbbc: 0xe2c3a9,
+                     0x16141a: 0x171614, 0x423e46: 0x39362f]
+        case (.mogette, .v2):
+            tones = [0x231e21: 0x1b1a18, 0x393137: 0x2c2925, 0x504348: 0x403b34,
+                     0x665654: 0x574e42, 0x806c66: 0x726556, 0x9a857c: 0x8e7d6a,
+                     0xb59e91: 0xaa9580, 0xd2bdac: 0xcab39b, 0xeddbca: 0xe8d4bc,
+                     0x91694e: 0x855a39, 0xb68866: 0xad784e, 0xd3a780: 0xce9869,
+                     0xe9c5a1: 0xe7bb90]
+        case (.archie, .v1):
+            tones = [0x211c23: 0x221f1c, 0x33262b: 0x342b24, 0x473238: 0x48392f,
                          0x58403d: 0x594638, 0x714e43: 0x705543, 0x886354: 0x896a55,
                          0xa57e69: 0xa38369, 0x16141a: 0x171614, 0x423e46: 0x45413c]
-        case .mogette:
-            warmTones = [0x231e21: 0x23211e, 0x393137: 0x393630, 0x504348: 0x504b43,
+        case (.mogette, .v1):
+            tones = [0x231e21: 0x23211e, 0x393137: 0x393630, 0x504348: 0x504b43,
                          0x665654: 0x665e53, 0x806c66: 0x807569, 0x9a857c: 0x998e81,
                          0xb59e91: 0xb3a697]
-        case .maurice:
-            warmTones = [:]
+        case (_, .original), (.maurice, _):
+            tones = [:]
         }
         let colors = swatches.map { SIMD3<Int>($0 >> 16, ($0 >> 8) & 255, $0 & 255) }
         let src = Bitmap(image)
@@ -118,11 +129,9 @@ enum SpriteFX {
             SIMD3<Int>($0 >> 16, ($0 >> 8) & 255, $0 & 255)
         }
         var replacements: [SIMD3<Int>: SIMD3<Int>] = [:]
-        if !originalColors {
-            for (old, new) in warmTones {
-                let key = SIMD3(old >> 16, (old >> 8) & 255, old & 255)
-                replacements[key] = SIMD3(new >> 16, (new >> 8) & 255, new & 255)
-            }
+        for (old, new) in tones {
+            let key = SIMD3(old >> 16, (old >> 8) & 255, old & 255)
+            replacements[key] = SIMD3(new >> 16, (new >> 8) & 255, new & 255)
         }
         func paint(_ rows: Range<Int>, _ cols: Range<Int>, palette: [SIMD3<Int>]) {
             var rgb = SIMD3<Int>.zero

@@ -6,11 +6,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let window = PlaygroundWindow()
     private var companion = Companion(rawValue: UserDefaults.standard.string(forKey: "companion") ?? "") ?? .mogette
     private var pixelMode = UserDefaults.standard.bool(forKey: "companionPixelMode")
-    private var originalPixelColors = UserDefaults.standard.bool(forKey: "originalPixelColors")
+    private var colorVersion = PixelColorVersion.saved(in: .standard)
     private var libraries: [Companion: SpriteLibrary] = [:]
     private var sprites: SpriteLibrary {
         if let library = libraries[companion] { return library }
-        let library = SpriteLibrary(companion: companion, pixelMode: pixelMode, originalPixelColors: originalPixelColors)
+        let library = SpriteLibrary(companion: companion, pixelMode: pixelMode, colorVersion: colorVersion)
         libraries[companion] = library
         return library
     }
@@ -173,7 +173,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(choose)
         menu.addItem(item("Mode pixel art", #selector(togglePixelMode), checked: pixelMode))
         if pixelMode && companion != .maurice {
-            menu.addItem(item("Palette d’origine", #selector(toggleOriginalPixelColors), checked: originalPixelColors))
+            let palettes = NSMenu()
+            for version in PixelColorVersion.allCases {
+                let option = item(version.rawValue, #selector(selectPalette(_:)), checked: version == colorVersion)
+                option.representedObject = version.rawValue
+                palettes.addItem(option)
+            }
+            let paletteItem = NSMenuItem(title: "Palette", action: nil, keyEquivalent: "")
+            paletteItem.submenu = palettes
+            menu.addItem(paletteItem)
         }
         menu.addItem(.separator())
         menu.addItem(item("Jouer à la ficelle", #selector(menuPlay)))
@@ -242,9 +250,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         refreshSprites()
     }
 
-    @objc private func toggleOriginalPixelColors() {
-        originalPixelColors.toggle()
-        UserDefaults.standard.set(originalPixelColors, forKey: "originalPixelColors")
+    @objc private func selectPalette(_ sender: NSMenuItem) {
+        guard let key = sender.representedObject as? String,
+              let version = PixelColorVersion(rawValue: key), version != colorVersion else { return }
+        colorVersion = version
+        UserDefaults.standard.set(version.rawValue, forKey: "pixelColorVersion")
         refreshSprites()
     }
 
