@@ -75,6 +75,21 @@ enum PixelBubble {
         return g
     }
 
+    /// Pour la version Windows : chaque lettre en blanc (à teinter) et sa largeur.
+    static func exporterPolice(vers dossier: URL) -> [String: Int] {
+        var largeurs: [String: Int] = [:]
+        var codes = Array(32...126) + Array(160...255)
+        codes += [0x152, 0x153, 0x178, 0x2018, 0x2019, 0x201C, 0x201D, 0x2026, 0x2013, 0x2014, 0x20AC, 0x2192, 0x2022]
+        for u in codes {
+            guard let scalar = Unicode.Scalar(u) else { continue }
+            let c = Character(scalar)
+            let g = glyphe(c, .white)
+            largeurs[String(u)] = g.largeur
+            if let img = g.image { PixelArt.writePNG(img, to: dossier.appendingPathComponent("\(u).png")) }
+        }
+        return largeurs
+    }
+
     static func mesurer(_ s: String) -> CGFloat {
         CGFloat(s.reduce(0) { $0 + glyphe($1, encre).largeur + 1 } - (s.isEmpty ? 0 : 1))
     }

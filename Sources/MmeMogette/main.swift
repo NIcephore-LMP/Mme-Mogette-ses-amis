@@ -37,6 +37,40 @@ if let i = args.firstIndex(of: "--export-sprites"), i + 1 < args.count {
     exit(0)
 }
 
+// `MmeMogette --export-windows <dossier>` : images prêtes pour la version Windows
+// (pixel art, palette V2), police pixel et réglages, à lancer depuis l'app construite.
+if let i = args.firstIndex(of: "--export-windows"), i + 1 < args.count {
+    let dir = URL(fileURLWithPath: args[i + 1], isDirectory: true)
+    let fm = FileManager.default
+    try? fm.removeItem(at: dir)
+    try? fm.createDirectory(at: dir.appendingPathComponent("police"), withIntermediateDirectories: true)
+    var meta: [String: Any] = ["W": CatRenderer.W, "H": CatRenderer.H, "K": CatRenderer.K]
+    var compagnons: [[String: Any]] = []
+    for companion in Companion.allCases {
+        let lib = SpriteLibrary(companion: companion, pixelMode: true, colorVersion: .v2)
+        let sub = dir.appendingPathComponent(companion.rawValue)
+        try? fm.createDirectory(at: sub, withIntermediateDirectories: true)
+        var counts: [String: Int] = [:]
+        for anim in Anim.allCases {
+            counts[anim.rawValue] = lib.count(anim)
+            for n in 0..<lib.count(anim) { PixelArt.writePNG(lib.frame(anim, n), to: sub.appendingPathComponent("\(anim.rawValue)_\(n).png")) }
+        }
+        if companion == .mogette {
+            PixelArt.writePNG(lib.yarn, to: dir.appendingPathComponent("yarn.png"))
+            PixelArt.writePNG(lib.heart, to: dir.appendingPathComponent("heart.png"))
+            PixelArt.writePNG(lib.zee, to: dir.appendingPathComponent("zee.png"))
+        }
+        compagnons.append(["id": companion.rawValue, "nom": companion.name, "unitPixels": lib.unitPixels,
+                           "artHeight": lib.artHeight, "isCustom": lib.isCustom, "frames": counts])
+    }
+    meta["compagnons"] = compagnons
+    meta["police"] = PixelBubble.exporterPolice(vers: dir.appendingPathComponent("police"))
+    let data = try! JSONSerialization.data(withJSONObject: meta, options: [.prettyPrinted, .sortedKeys])
+    try! data.write(to: dir.appendingPathComponent("meta.json"))
+    print("Export Windows écrit dans \(dir.path)")
+    exit(0)
+}
+
 // `MmeMogette --proposals <dossier>` : planche des propositions de tête.
 if let i = args.firstIndex(of: "--proposals"), i + 1 < args.count {
     let dir = URL(fileURLWithPath: args[i + 1], isDirectory: true)

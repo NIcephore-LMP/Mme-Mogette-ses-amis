@@ -9,3 +9,9 @@ dist/
 serveur/node_modules/
 serveur/.netlify/
 serveur/.env
+
+# Version Windows : fichiers générés
+windows/bin/
+windows/obj/
+windows/Ressources/
+windows/MenuPaw.png

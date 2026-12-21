@@ -82,3 +82,6 @@ ditto -c -k --keepParent "$STAGE" "$DIST/$APP_NAME.zip"
 cp "$DIST/$APP_NAME.zip" "$SHARE/$APP_NAME.zip.tmp" && mv "$SHARE/$APP_NAME.zip.tmp" "$SHARE/$APP_NAME.zip"
 echo "$VERSION — $(date '+%d/%m/%Y %H:%M')" > "$SHARE/version.txt"
 echo "✓ Prêt : $APP et « $SHARE/$APP_NAME.zip » (version $VERSION)"
+
+# Version Windows (si l'outil .NET est installé).
+./scripts/build-windows.sh || echo "⚠︎ Version Windows non construite"

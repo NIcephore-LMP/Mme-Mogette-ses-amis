@@ -1,6 +1,6 @@
 # Mme Mogette et ses amis 🐈‍⬛
 
-Compagnon de bureau pour macOS : Mme Mogette, chatte écaille de tortue en pixel art, se promène sur le Dock,
+Compagnon de bureau pour macOS et Windows : Mme Mogette, chatte écaille de tortue en pixel art, se promène sur le Dock,
 s'étire, fait la sieste en boule, court après une pelote, se met debout sur ses pattes arrière et se roule sur le dos.
 Un clic sur elle = une caresse (cœur). Tout se pilote depuis sa petite icône dans la barre des menus.
 
@@ -12,6 +12,12 @@ range l'app dans Applications, puis suis le guide ci-dessous (à faire une seule
 ![Guide d'installation illustré](docs/installation.png)
 
 Pour les habitués du Terminal : `curl -fsSL https://raw.githubusercontent.com/NIcephore-LMP/Mme-Mogette-ses-amis/main/install.sh | bash`
+
+### Sur Windows (10 ou 11)
+
+Sur la même page, télécharge **Mme.Mogette.et.ses.amis.Windows.zip**, clic droit › **Extraire tout**, puis double-clique sur
+**Mme Mogette et ses amis.exe**. Si Windows affiche « Windows a protégé votre ordinateur » : **Informations complémentaires** ›
+**Exécuter quand même**. Le chat se promène sur la barre des tâches, sa patte est près de l'horloge.
 
 ## Messagerie
 
@@ -27,6 +33,10 @@ Projet Netlify : mme-mogette (https://mme-mogette.netlify.app), variable d'envir
 
 Produit `dist/Mme Mogette et ses amis.app` (Intel + Apple Silicon, macOS 13 ou plus) et `dist/Mme Mogette et ses amis.zip` à envoyer.
 Pas besoin d'Xcode : les Command Line Tools suffisent (`xcode-select --install`).
+
+La version Windows (`windows/`, C# pour .NET Framework 4.8, déjà présent sur Windows 10 et 11) est construite au passage
+si le SDK .NET est installé dans `~/.dotnet` : `./scripts/build-windows.sh` exporte les images des chats et la police pixel
+depuis l'app Mac, compile l'exe et prépare `À envoyer/Mme Mogette et ses amis (Windows).zip`.
 
 **Première ouverture chez quelqu'un d'autre** : l'app n'est pas encore signée par un compte Apple Developer,
 donc macOS affiche « développeur non identifié ». Clic droit sur l'app → Ouvrir → Ouvrir
