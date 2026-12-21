@@ -5,7 +5,7 @@ using System.Drawing.Imaging;
 
 namespace MmeMogette
 {
-    enum Etat { Assis, Marche, Etirement, Sommeil, Chasse, Caresse, Debout, SurLeDos, Toilette }
+    enum Etat { Assis, Marche, Etirement, Sommeil, Chasse, Caresse, Debout, SurLeDos, Toilette, PatteTendue }
 
     /// Le cerveau du chat : la même machine à états que sur Mac.
     /// Coordonnées « vers le haut » : y = 0 au ras de la barre des tâches. Distances en pixels écran.
@@ -69,6 +69,7 @@ namespace MmeMogette
         public void Promener() => Entrer(Etat.Marche);
         public void SeLever() => Entrer(Etat.Debout);
         public void SeRouler() => Entrer(Etat.SurLeDos);
+        public void DonnerPatte() => Entrer(Etat.PatteTendue);
         public void FaireToilette() => Entrer(Etat.Toilette);
 
         public void Caresser()
@@ -99,6 +100,7 @@ namespace MmeMogette
                         t = X < min + etendue / 2 ? max - Hasard(0, etendue / 4) : min + Hasard(0, etendue / 4);
                     cibleX = t; versLaDroite = cibleX > X; duree = double.PositiveInfinity; break;
                 case Etat.Etirement: duree = Sprites.IsCustom ? 3.4 : 2.2; break;
+                case Etat.PatteTendue: duree = 1.8; break;
                 case Etat.Toilette: duree = Hasard(3, 6); break;
                 case Etat.Sommeil: duree = Hasard(25, 70); zDans = 1; break;
                 case Etat.Chasse:
@@ -129,6 +131,7 @@ namespace MmeMogette
             else if (r < 0.79) Entrer(Etat.Debout);
             else if (r < 0.85) Entrer(Etat.SurLeDos);
             else if (r < 0.92) Entrer(Etat.Toilette);
+            else if (r < 0.96) Entrer(Etat.PatteTendue);
             else Entrer(Etat.Assis);
         }
 
@@ -157,7 +160,7 @@ namespace MmeMogette
                     if (ecoule > duree) { apresEtirement = Etat.Assis; Entrer(Etat.Etirement); }
                     break;
                 case Etat.Chasse: Chasser(dt); break;
-                case Etat.Caresse: case Etat.Debout: case Etat.Toilette: if (ecoule > duree) Entrer(Etat.Assis); break;
+                case Etat.Caresse: case Etat.Debout: case Etat.Toilette: case Etat.PatteTendue: if (ecoule > duree) Entrer(Etat.Assis); break;
                 case Etat.SurLeDos: if (ecoule > duree) { apresEtirement = Etat.Assis; Entrer(Etat.Etirement); } break;
             }
 
@@ -235,6 +238,12 @@ namespace MmeMogette
                 case Etat.Caresse: return Anim.blink;
                 case Etat.Marche:
                     indexCourant = (int)(distanceMarche / foulee * Sprites.Nombre(Anim.walk)); return Anim.walk;
+                case Etat.PatteTendue:
+                    double levee = Math.Min(ecoule / 0.60, (duree - ecoule) / 0.60);
+                    int etape = (int)(Math.Max(0, Math.Min(1, levee)) * Sprites.Nombre(Anim.paw));
+                    if (etape == 0) return Anim.sit;
+                    indexCourant = etape - 1;
+                    return Anim.paw;
                 case Etat.Toilette: indexCourant = (int)(horloge / 0.16); return Anim.lick;
                 case Etat.Etirement:
                     {

@@ -36,7 +36,7 @@ enum PixelColorVersion: String, CaseIterable {
 }
 
 enum Anim: String, CaseIterable {
-    case sit, blink, walk, run, stretch, sleep, rear, back, lick, crouch
+    case sit, blink, walk, run, stretch, sleep, rear, back, lick, crouch, paw
 }
 
 /// Charge les images de chaque animation.
@@ -84,13 +84,18 @@ final class SpriteLibrary {
         unitPixels = max(1, (frames[.sit]?.first?.width ?? CatRenderer.PW) / CatRenderer.W)
         if self.pixelMode {
             let block = max(1, unitPixels * 2 / 3)
+            let seated = frames[.sit]?.first.map(SpriteFX.Bitmap.init)
+            let seatedBounds = seated?.box
+            let seatedHeadX = seated?.headCenterX
             for anim in Anim.allCases {
                 let sequence = frames[anim] ?? []
                 frames[anim] = sequence.enumerated().map { index, image in
                     // L’étirement commence et finit par la pose de marche.
                     let standing = anim == .stretch && (index == 0 || index == sequence.count - 1) && sequence.count > 1
                     return SpriteFX.pixelPortrait(image, companion: companion, block: block,
-                                                  pose: standing ? .walk : anim, index: index, colorVersion: colorVersion)
+                                                  pose: standing ? .walk : anim, index: index, colorVersion: colorVersion,
+                                                  faceBounds: anim == .paw ? seatedBounds : nil,
+                                                  seatedHeadX: anim == .paw ? seatedHeadX : nil)
                 }
             }
         }

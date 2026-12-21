@@ -9,7 +9,7 @@ using System.Web.Script.Serialization;
 
 namespace MmeMogette
 {
-    enum Anim { sit, blink, walk, run, stretch, sleep, rear, back, lick, crouch }
+    enum Anim { sit, blink, walk, run, stretch, sleep, rear, back, lick, crouch, paw }
 
     /// Images intégrées à l'exe (exportées depuis l'app Mac : pixel art, palette V2).
     static class Ressources

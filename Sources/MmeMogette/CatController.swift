@@ -2,7 +2,7 @@ import AppKit
 import QuartzCore
 
 enum CatState {
-    case sitting, walking, stretching, sleeping, chasing, petted, rearing, lounging, grooming
+    case sitting, walking, stretching, sleeping, chasing, petted, rearing, lounging, grooming, offeringPaw
 }
 
 /// Petite particule qui flotte (cœur, Z de sommeil).
@@ -96,6 +96,7 @@ final class CatController {
     func stroll() { enter(.walking) }
     func rearUp() { enter(.rearing) }
     func rollOver() { enter(.lounging) }
+    func givePaw() { enter(.offeringPaw) }
     func groom() { enter(.grooming) }
 
     func pet() {
@@ -137,6 +138,8 @@ final class CatController {
             stateDuration = .infinity
         case .stretching:
             stateDuration = sprites.isCustom ? 3.4 : 2.2
+        case .offeringPaw:
+            stateDuration = 1.8
         case .grooming:
             stateDuration = .random(in: 3...6)
         case .sleeping:
@@ -173,6 +176,7 @@ final class CatController {
         case ..<0.79: enter(.rearing)
         case ..<0.85: enter(.lounging)
         case ..<0.92: enter(.grooming)
+        case ..<0.96: enter(.offeringPaw)
         default: enter(.sitting)
         }
     }
@@ -203,7 +207,7 @@ final class CatController {
             if stateElapsed > stateDuration { afterStretch = .sitting; enter(.stretching) }
         case .chasing:
             tickChase(dt)
-        case .petted, .rearing, .grooming:
+        case .petted, .rearing, .grooming, .offeringPaw:
             if stateElapsed > stateDuration { enter(.sitting) }
         case .lounging:
             if stateElapsed > stateDuration { afterStretch = .sitting; enter(.stretching) }
@@ -289,6 +293,13 @@ final class CatController {
         case .sitting: return blinking > 0 ? sprites.frame(.blink, 0) : sprites.frame(.sit, Int(animClock / 0.22))
         case .petted: return sprites.frame(.blink, 0)
         case .walking: return sprites.frame(.walk, Int(walkDistance / strideLength * CGFloat(sprites.count(.walk))))
+        case .offeringPaw:
+            let count = sprites.count(.paw)
+            // Lever, tenir la patte, puis rejouer les dessins en sens inverse.
+            // Le temps de levée reste fini même si la pose est verrouillée.
+            let lift = min(stateElapsed / 0.60, (stateDuration - stateElapsed) / 0.60)
+            let step = Int(max(0, min(1, lift)) * Double(count))
+            return step == 0 ? sprites.frame(.sit, 0) : sprites.frame(.paw, step - 1)
         case .grooming: return sprites.frame(.lick, Int(animClock / 0.16))
         case .stretching:
             let n = sprites.count(.stretch)

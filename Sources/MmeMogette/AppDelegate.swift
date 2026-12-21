@@ -195,6 +195,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Se promener", #selector(menuWalk)))
         menu.addItem(item("Se mettre debout", #selector(menuRear)))
         menu.addItem(item("Se rouler sur le dos", #selector(menuBack)))
+        menu.addItem(item("Donner la patte", #selector(menuPaw)))
         menu.addItem(item("Faire sa toilette", #selector(menuLick)))
 
         let lockMenu = NSMenu()
@@ -276,6 +277,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         ("Debout", "rearing", .rearing),
         ("Sur le dos", "lounging", .lounging),
         ("En train de faire sa toilette", "grooming", .grooming),
+        ("Patte tendue", "offeringPaw", .offeringPaw),
         ("Étiré", "stretching", .stretching),
     ]
 
@@ -297,6 +299,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func menuWalk() { unlocked { cat.stroll() } }
     @objc private func menuRear() { unlocked { cat.rearUp() } }
     @objc private func menuBack() { unlocked { cat.rollOver() } }
+    @objc private func menuPaw() { unlocked { cat.givePaw() } }
     @objc private func menuLick() { unlocked { cat.groom() } }
 
     // MARK: - Messagerie

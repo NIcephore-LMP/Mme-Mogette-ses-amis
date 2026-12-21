@@ -19,12 +19,19 @@ enum SpriteFX {
             return ctx.makeImage()!
         }
         /// Boîte englobante des pixels visibles (x0, y0 haut, x1, y1 bas exclus).
-        var box: (Int, Int, Int, Int) {
+        var box: (Int, Int, Int, Int) { bounds(in: 0..<h) }
+
+        func bounds(in rows: Range<Int>) -> (Int, Int, Int, Int) {
             var x0 = w, y0 = h, x1 = 0, y1 = 0
-            for y in 0..<h { for x in 0..<w where p[(y * w + x) * 4 + 3] > 40 {
+            for y in rows { for x in 0..<w where p[(y * w + x) * 4 + 3] > 40 {
                 x0 = min(x0, x); x1 = max(x1, x + 1); y0 = min(y0, y); y1 = max(y1, y + 1)
             }}
             return x1 > x0 ? (x0, y0, x1, y1) : (0, 0, w, h)
+        }
+        // Centre horizontal de la tête dans la moitié haute de la toile assise.
+        var headCenterX: Double {
+            let (left, _, right, _) = bounds(in: 0..<max(1, h / 2))
+            return Double(left + right) / 2
         }
         /// Échantillonnage bilinéaire.
         func sample(_ x: Double, _ y: Double) -> (Double, Double, Double, Double) {
@@ -43,7 +50,8 @@ enum SpriteFX {
     }
 
     /// Une palette commune à toutes les poses évite les changements de teinte en mouvement.
-    static func pixelPortrait(_ image: CGImage, companion: Companion, block: Int, pose: Anim, index: Int, colorVersion: PixelColorVersion) -> CGImage {
+    static func pixelPortrait(_ image: CGImage, companion: Companion, block: Int, pose: Anim, index: Int, colorVersion: PixelColorVersion,
+                              faceBounds: (Int, Int, Int, Int)? = nil, seatedHeadX: Double? = nil) -> CGImage {
         let swatches: [Int]
         switch companion {
         case .archie:
@@ -92,7 +100,7 @@ enum SpriteFX {
         let gaze: (Double, Double)
         if companion == .mogette {
             switch pose {
-            case .sit, .blink: gaze = (0.68, 0.25)
+            case .sit, .blink, .paw: gaze = (0.68, 0.25)
             case .walk: gaze = (0.91, 0.33)
             case .run: gaze = (0.92, 0.29)
             case .rear: gaze = (0.71, 0.21)
@@ -104,7 +112,7 @@ enum SpriteFX {
             }
         } else {
             switch pose {
-            case .sit, .blink: gaze = archie ? (0.63, 0.22) : (0.61, 0.245)
+            case .sit, .blink, .paw: gaze = archie ? (0.63, 0.22) : (0.61, 0.245)
             case .walk: gaze = archie ? (0.91, 0.30) : (0.86, 0.32)
             case .run:
                 let positions = archie ? [(0.92, 0.24), (0.91, 0.24), (0.83, 0.26), (0.92, 0.30)]
@@ -118,8 +126,11 @@ enum SpriteFX {
             case .crouch: gaze = archie ? (0.91, 0.55) : (0.86, 0.53)
             }
         }
-        let (left, top, right, bottom) = src.box
-        let cx = Double(left) + Double(right - left) * gaze.0
+        let (left, top, right, bottom) = faceBounds ?? src.box
+        var cx = Double(left) + Double(right - left) * gaze.0
+        if let seatedHeadX {
+            cx += src.headCenterX - seatedHeadX
+        }
         let cy = Double(top) + Double(bottom - top) * gaze.1
         let scale = Double(src.h) / 276
         let eyeSwatches = companion == .mogette

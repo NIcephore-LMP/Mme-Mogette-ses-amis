@@ -42,7 +42,7 @@ struct CompanionAppearance {
 
         static func reference(_ anim: Anim, _ index: Int) -> Face {
             switch anim {
-            case .sit: return Face(155, 101, 171, 113, otherEye: 186)
+            case .sit, .paw: return Face(155, 101, 171, 113, otherEye: 186)
             case .blink: return Face(154, 102, 170, 113, otherEye: 189, closed: true)
             case .rear: return Face(156, 65, 170, 79, otherEye: 187)
             case .lick: return Face(199, 109, 210, 117, otherEye: 219, closed: true)

@@ -11,7 +11,7 @@ command -v dotnet >/dev/null || { echo "dotnet absent : version Windows non cons
 
 APP_NAME="Mme Mogette et ses amis"
 MAC_BIN="dist/$APP_NAME.app/Contents/MacOS/MmeMogette"
-VERSION="$(defaults read "$PWD/dist/$APP_NAME.app/Contents/Info" CFBundleShortVersionString)"
+VERSION="$(plutil -extract CFBundleShortVersionString raw -o - "dist/$APP_NAME.app/Contents/Info.plist")"
 
 echo "→ Export des images et de la police pour Windows"
 "$MAC_BIN" --export-windows "$PWD/windows/Ressources" >/dev/null

@@ -67,6 +67,7 @@ namespace MmeMogette
             ("Endormi", "sleeping", Etat.Sommeil),
             ("Debout", "rearing", Etat.Debout),
             ("Sur le dos", "lounging", Etat.SurLeDos),
+            ("Patte tendue", "offeringPaw", Etat.PatteTendue),
             ("En train de faire sa toilette", "grooming", Etat.Toilette),
             ("Étiré", "stretching", Etat.Etirement),
         };
@@ -181,6 +182,7 @@ namespace MmeMogette
             menu.Items.Add(Item("Se promener", () => Libre(chat.Promener)));
             menu.Items.Add(Item("Se mettre debout", () => Libre(chat.SeLever)));
             menu.Items.Add(Item("Se rouler sur le dos", () => Libre(chat.SeRouler)));
+            menu.Items.Add(Item("Donner la patte", () => Libre(chat.DonnerPatte)));
             menu.Items.Add(Item("Faire sa toilette", () => Libre(chat.FaireToilette)));
             var bloquer = new ToolStripMenuItem("Bloquer dans une position") { Checked = chat.PoseBloquee != null };
             foreach (var p in poses)

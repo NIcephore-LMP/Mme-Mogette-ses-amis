@@ -76,6 +76,12 @@ enum CatRenderer {
         case .walk: return (0..<8).map { render(quadruped(walk(Double($0) / 8))) }
         case .run: return (0..<6).map { render(quadruped(run(Double($0) / 6))) }
         case .sit: return (0..<8).map { render(sit(tail: Double($0) / 8 * 2 * .pi, closed: false)) }
+        case .paw:
+            return (1...12).map { step in
+                let t = Double(step) / 12
+                let angle = t * t * (3 - 2 * t) * .pi / 2
+                return render(sit(tail: 0, closed: false, pawReach: 1 - cos(angle)))
+            }
         case .blink: return [render(sit(tail: 0, closed: true))]
         case .stretch:
             return [0, 0.35, 0.7, 1, 1, 1, 0.65, 0.3].map { render(quadruped(bow($0))) }
@@ -197,7 +203,7 @@ enum CatRenderer {
 
     // MARK: Assise
 
-    static func sit(tail phase: Double, closed: Bool) -> Scene {
+    static func sit(tail phase: Double, closed: Bool, pawReach: Double = 0) -> Scene {
         var s = Scene()
         s.shadow = (28, 13)
         let sw = sin(phase)
@@ -209,8 +215,9 @@ enum CatRenderer {
         s.parts.append(Part(shape: .ellipse(V(32, 16.5), 7.4, 9.8, -0.25), mat: .coat, fluff: 0.14))
         s.parts.append(Part(shape: .ellipse(V(34.5, 22.5), 6.5, 5, 0), mat: .coat, fluff: 0.22))
         s.parts.append(Part(shape: .ellipse(V(36.2, 16), 3.3, 6.5, -0.1), mat: .cream, fluff: 0.25))
-        s.parts.append(Part(shape: .capsule(V(37.5, 13), V(38, 2), 2.6, 2.1), mat: .coat, group: 13, separate: true))
-        s.parts.append(Part(shape: .ellipse(V(38.9, 1.4), 2.4, 1.35, 0), mat: .cream, group: 13, fluff: 0, separate: true))
+        let paw = V(38 - 0.4 * pawReach, 2 + 9 * pawReach)
+        s.parts.append(Part(shape: .capsule(V(37.5, 13), paw, 2.6, 2.1), mat: .coat, group: 13, separate: true))
+        s.parts.append(Part(shape: .ellipse(paw + V(0.9, -0.6), 2.4, 1.35, 0), mat: .cream, group: 13, fluff: 0, separate: true))
         let (head, face) = headParts(V(38.5, 29.5), front: style.view != .profile, turn: style.view == .threeQuarter ? 1 : 0, closed: closed)
         s.parts += head
         s.face = face
