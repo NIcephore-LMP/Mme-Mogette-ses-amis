@@ -1,5 +1,4 @@
 import AppKit
-import ServiceManagement
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -234,7 +233,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Rester sur la largeur du Dock…", #selector(menuAccessibility),
                           checked: AXIsProcessTrusted()))
         menu.addItem(item("Ouvrir à l'ouverture de session", #selector(menuLogin),
-                          checked: SMAppService.mainApp.status == .enabled))
+                          checked: OuvertureSession.active))
         menu.addItem(item(catVisible ? "Cacher le chat" : "Montrer le chat", #selector(menuToggle)))
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "Quitter Mme Mogette et ses amis", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -475,8 +474,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func menuLogin() {
         do {
-            if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() }
-            else { try SMAppService.mainApp.register() }
+            try OuvertureSession.basculer()
         } catch {
             let alert = NSAlert(error: error)
             NSApp.activate(ignoringOtherApps: true)

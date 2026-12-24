@@ -144,16 +144,18 @@ final class Messagerie {
     private struct Probleme: LocalizedError { let errorDescription: String? }
 
     private static func envoyer(_ req: URLRequest) async -> Result<Data, Error> {
-        do {
-            let (data, rep) = try await URLSession.shared.data(for: req)
+        // `URLSession.data(for:)` demande macOS 12 : on passe par la version classique, présente sur macOS 11.
+        let (recu, rep): (Data?, URLResponse?) = await withCheckedContinuation { suite in
+            URLSession.shared.dataTask(with: req) { data, rep, _ in suite.resume(returning: (data, rep)) }.resume()
+        }
+        if let data = recu, let rep {
             let status = (rep as? HTTPURLResponse)?.statusCode ?? 0
             if (200..<300).contains(status) { return .success(data) }
             struct Err: Decodable { let erreur: String }
             let msg = (try? JSONDecoder().decode(Err.self, from: data))?.erreur ?? "Le serveur a répondu \(status)."
             return .failure(Probleme(errorDescription: msg))
-        } catch {
-            return .failure(Probleme(errorDescription: "Pas de connexion au serveur de messagerie."))
         }
+        return .failure(Probleme(errorDescription: "Pas de connexion au serveur de messagerie."))
     }
 }
 
