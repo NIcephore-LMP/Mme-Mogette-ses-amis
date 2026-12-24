@@ -86,6 +86,11 @@ jobs:
         run: |
           VERSION="$(cut -d' ' -f1 "À envoyer/version.txt")"
           cp "À envoyer/Mme Mogette et ses amis.zip" Mme.Mogette.essai.zip
-          gh release create "$GITHUB_REF_NAME" Mme.Mogette.essai.zip --verify-tag --prerelease --latest=false \
-            --title "Version d'essai $VERSION (Mac)" \
-            --notes "Version d'essai pour Mac, à partir de macOS 11 (Big Sur). Dézippe, glisse l'app dans **Applications**, puis clic droit dessus, **Ouvrir**, et encore **Ouvrir**."
+          # Étiquette créée depuis la page Releases : la version existe déjà, il reste à y joindre l'app.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" Mme.Mogette.essai.zip --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" Mme.Mogette.essai.zip --verify-tag --prerelease --latest=false \
+              --title "Version d'essai $VERSION (Mac)" \
+              --notes "Version d'essai pour Mac, à partir de macOS 11 (Big Sur). Dézippe, glisse l'app dans **Applications**, puis clic droit dessus, **Ouvrir**, et encore **Ouvrir**."
+          fi
