@@ -66,21 +66,3 @@ jobs:
           path: |
             À envoyer/*
             capture-*.png
-      - name: Essai provisoire du LaunchAgent
-        run: |
-          mkdir essai
-          cat > essai/main.swift <<'S'
-          import Foundation
-          try AgentOuverture.installer(app: CommandLine.arguments[1])
-          print(AgentOuverture.present, AgentOuverture.fichier.path)
-          if CommandLine.arguments.count > 2 { try AgentOuverture.retirer(); print(AgentOuverture.present) }
-          S
-          swiftc -swift-version 5 essai/main.swift Sources/MmeMogette/OuvertureSession.swift -o essai/essai
-          ./essai/essai "$PWD/dist/Mme Mogette et ses amis.app"
-          P=~/Library/LaunchAgents/app.mmemogette.desktop.ouverture.plist
-          cat "$P"; plutil -lint "$P"
-          launchctl bootstrap gui/$(id -u) "$P"
-          sleep 6
-          pgrep -fl MmeMogette
-          ./essai/essai x retirer
-          test ! -e "$P"
