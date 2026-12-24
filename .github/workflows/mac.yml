@@ -3,6 +3,8 @@ name: App Mac
 on:
   pull_request:
   workflow_dispatch:
+  push:
+    tags: ['essai-*'] # publie une version d'essai, sans toucher à « latest »
 
 permissions:
   contents: read
@@ -66,3 +68,24 @@ jobs:
           path: |
             À envoyer/*
             capture-*.png
+
+  publier-essai:
+    if: startsWith(github.ref, 'refs/tags/essai-')
+    needs: construire
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-macos-15
+      - name: Publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          VERSION="$(cut -d' ' -f1 "À envoyer/version.txt")"
+          cp "À envoyer/Mme Mogette et ses amis.zip" Mme.Mogette.essai.zip
+          gh release create "$GITHUB_REF_NAME" Mme.Mogette.essai.zip --verify-tag --prerelease --latest=false \
+            --title "Version d'essai $VERSION (Mac)" \
+            --notes "Version d'essai pour Mac, à partir de macOS 11 (Big Sur). Dézippe, glisse l'app dans **Applications**, puis clic droit dessus, **Ouvrir**, et encore **Ouvrir**."
