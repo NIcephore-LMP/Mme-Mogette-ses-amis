@@ -21,6 +21,8 @@ else
 2. Glisse l'app dans **Applications**, puis double-clique dessus : macOS la bloque, clique sur **Terminé**.
 3. **Réglages Système** → **Confidentialité et sécurité** → tout en bas, **Ouvrir quand même**, puis confirme.
 
+Sur macOS 11 à 14, plus simple : clic droit sur l'app, **Ouvrir**, puis encore **Ouvrir**.
+
 C'est à faire une seule fois. Le guide illustré est aussi dans le zip (« Comment l'installer.html »).
 
 ![Guide d'installation illustré](https://raw.githubusercontent.com/NIcephore-LMP/Mme-Mogette-ses-amis/main/docs/installation.png)
@@ -30,7 +32,7 @@ C'est à faire une seule fois. Le guide illustré est aussi dans le zip (« Comm
 \`curl -fsSL https://raw.githubusercontent.com/NIcephore-LMP/Mme-Mogette-ses-amis/main/install.sh | bash\`
 </details>
 
-Mac sous macOS 13 ou plus récent (Apple Silicon ou Intel).
+Mac sous macOS 11 (Big Sur) ou plus récent (Apple Silicon ou Intel).
 
 ## Installer sur Windows
 1. Télécharge **Mme.Mogette.et.ses.amis.Windows.zip** ci-dessous, clic droit dessus, **Extraire tout**.

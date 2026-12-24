@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 APP_NAME="Mme Mogette et ses amis"
 BUNDLE_ID="app.mmemogette.desktop"
 VERSION="${VERSION:-0.1.$(git rev-list --count HEAD 2>/dev/null || echo 0)}"
-MIN_MACOS="13.0"
+MIN_MACOS="11.0"
 BUILD=build
 DIST=dist
 APP="$DIST/$APP_NAME.app"
@@ -30,7 +30,8 @@ fi
 compile() { # $1 = arch
   echo "→ Compilation $1…"
   swiftc -swift-version 5 -O ${OVERLAY_FLAGS[@]+"${OVERLAY_FLAGS[@]}"} \
-    -target "$1-apple-macosx$MIN_MACOS" "${SOURCES[@]}" -o "$BUILD/MmeMogette-$1"
+    -target "$1-apple-macosx$MIN_MACOS" "${SOURCES[@]}" -o "$BUILD/MmeMogette-$1" \
+    -Xlinker -rpath -Xlinker @executable_path/../Frameworks
 }
 compile arm64
 if compile x86_64; then
@@ -45,6 +46,13 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BUILD/MmeMogette" "$APP/Contents/MacOS/MmeMogette"
 [[ -d Resources/Sprites ]] && cp -R Resources/Sprites "$APP/Contents/Resources/"
+
+# macOS 11 n'a pas la bibliothèque « Concurrency » de Swift (@MainActor, async) : on la joint à l'app.
+# macOS 12 et plus utilisent celle du système.
+CONCURRENCY="$(dirname "$(xcrun -f swiftc)")/../lib/swift-5.5/macosx/libswift_Concurrency.dylib"
+[[ -f "$CONCURRENCY" ]] || { echo "✗ libswift_Concurrency.dylib introuvable : l'app ne s'ouvrirait pas sur macOS 11."; exit 1; }
+mkdir -p "$APP/Contents/Frameworks"
+cp "$CONCURRENCY" "$APP/Contents/Frameworks/"
 cp Resources/AppIcon.icns Resources/MenuPaw.png "$APP/Contents/Resources/"
 
 cat > "$APP/Contents/Info.plist" <<PLIST

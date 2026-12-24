@@ -31,7 +31,7 @@ Projet Netlify : mme-mogette (https://mme-mogette.netlify.app), variable d'envir
 ./scripts/build-app.sh
 ```
 
-Produit `dist/Mme Mogette et ses amis.app` (Intel + Apple Silicon, macOS 13 ou plus) et `dist/Mme Mogette et ses amis.zip` à envoyer.
+Produit `dist/Mme Mogette et ses amis.app` (Intel + Apple Silicon, macOS 11 ou plus) et `dist/Mme Mogette et ses amis.zip` à envoyer.
 Pas besoin d'Xcode : les Command Line Tools suffisent (`xcode-select --install`).
 
 La version Windows (`windows/`, C# pour .NET Framework 4.8, déjà présent sur Windows 10 et 11) est construite au passage

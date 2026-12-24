@@ -1,0 +1,96 @@
+name: App Mac
+
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    tags: ['essai-*'] # publie une version d'essai, sans toucher à « latest »
+
+permissions:
+  contents: read
+
+jobs:
+  construire:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # le numéro de version compte les commits
+      - name: Construire
+        run: ./scripts/build-app.sh
+      - name: Vérifier la compatibilité macOS 11
+        run: |
+          APP="dist/Mme Mogette et ses amis.app"
+          for f in "$APP/Contents/MacOS/MmeMogette" "$APP/Contents/Frameworks/libswift_Concurrency.dylib"; do
+            for arch in arm64 x86_64; do
+              echo "== $f ($arch)"
+              xcrun vtool -arch $arch -show-build "$f"
+              otool -arch $arch -L "$f"
+              otool -arch $arch -l "$f" | grep -A2 LC_RPATH || true
+            done
+          done
+          for arch in arm64 x86_64; do
+            xcrun vtool -arch $arch -show-build "$APP/Contents/MacOS/MmeMogette" | grep -q "minos 11.0"
+          done
+          codesign --verify --deep --strict "$APP"
+      - name: Ouvrir l'app
+        run: |
+          APP="dist/Mme Mogette et ses amis.app"
+          # Copie forcée d'utiliser la bibliothèque jointe, comme sur macOS 11.
+          cp -R "$APP" "$RUNNER_TEMP/essai.app"
+          # /usr/lib/swift passe en second : la bibliothèque jointe en a besoin pour trouver libswiftCore.
+          install_name_tool -delete_rpath /usr/lib/swift "$RUNNER_TEMP/essai.app/Contents/MacOS/MmeMogette"
+          install_name_tool -add_rpath /usr/lib/swift "$RUNNER_TEMP/essai.app/Contents/MacOS/MmeMogette"
+          codesign --force --deep --sign - "$RUNNER_TEMP/essai.app"
+          for a in "$APP" "$RUNNER_TEMP/essai.app"; do
+            DYLD_PRINT_LIBRARIES=1 "$a/Contents/MacOS/MmeMogette" > "$RUNNER_TEMP/journal.txt" 2>&1 &
+            pid=$!
+            sleep 10
+            grep Concurrency "$RUNNER_TEMP/journal.txt"
+            kill -0 $pid || {
+              grep -v "^dyld\[[0-9]*\]: <" "$RUNNER_TEMP/journal.txt" || true
+              sleep 10
+              cat ~/Library/Logs/DiagnosticReports/MmeMogette*.ips | head -c 20000 || true
+              exit 1
+            }
+            screencapture -x "capture-$(basename "$a" .app).png" || true
+            kill $pid
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-${{ matrix.os }}
+          path: |
+            À envoyer/*
+            capture-*.png
+
+  publier-essai:
+    if: startsWith(github.ref, 'refs/tags/essai-')
+    needs: construire
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-macos-15
+      - name: Publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          VERSION="$(cut -d' ' -f1 "À envoyer/version.txt")"
+          cp "À envoyer/Mme Mogette et ses amis.zip" Mme.Mogette.essai.zip
+          # Étiquette créée depuis la page Releases : la version existe déjà, il reste à y joindre l'app.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" Mme.Mogette.essai.zip --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" Mme.Mogette.essai.zip --verify-tag --prerelease --latest=false \
+              --title "Version d'essai $VERSION (Mac)" \
+              --notes "Version d'essai pour Mac, à partir de macOS 11 (Big Sur). Dézippe, glisse l'app dans **Applications**, puis clic droit dessus, **Ouvrir**, et encore **Ouvrir**."
+          fi
